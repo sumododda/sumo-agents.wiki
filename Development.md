@@ -79,8 +79,6 @@ src/
 
 test/                  offline suite (`*.test.mjs`), plus router-probes.mjs, the live router grading set
 probes/                live measurements: memory scope, the coding eval (tasks in coding-eval-tasks.mjs)
-docs/                  ADR-runtime.md (why Sumo owns its runtime) · PLAN.md (original design) · skills-plan.md
-BRIEFING.md            the 2026-10-07 hardening briefing
 ```
 
 Stack: Node, the Anthropic SDK, Ink, and SQLite full-text search (`node:sqlite`, FTS5).
