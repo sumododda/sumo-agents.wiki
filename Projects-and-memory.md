@@ -1,0 +1,71 @@
+## Projects
+
+Mention a project the way you normally would. The first time, Sumo finds it on disk, confirms the path with
+you and registers it. Any name it had to look up becomes an alias.
+
+Each project gets a **card**: path, stack, commands, your rules for it and known gotchas. The card is added to
+the conversation the first time the project comes up. It also lists what is *missing*, e.g.
+`not set up here: a lint command, a CI workflow`, so "nothing failed" is never mistaken for "it was
+checked". A `check` script or Makefile target counts as the project's gate and stands in for test and lint.
+
+```sh
+sumo project add <path> [--slug S] [--alias A]
+sumo project show <slug>
+sumo project list [--all]      # --all includes archived projects
+sumo project rescan <slug>     # after adding a test/lint/check command
+sumo project alias <slug> <alias>
+sumo project archive <slug>    # memories kept; `project add` brings it back
+```
+
+**Scratch.** Work that belongs to no project happens in `~/.sumo-agents/scratch/`, one folder per chore. With
+no project named, tools start there; a job gets it as the project `scratch`. Nothing in scratch is
+remembered or checked, and a folder nothing was written in for 14 days (`scratch.days`) is deleted at the next
+session start. To keep one, move it out and register it as a project.
+
+## Memory
+
+Everything you type is stored as you typed it, secrets redacted (a message over 4,000 characters is cut; slash
+commands are not stored). Two background passes turn it into memory:
+
+- **Scribe** runs in batches: at session start and end, and after a turn once a message reads like a lasting
+  rule ("always", "never", "from now on", "remember" …), three turns are waiting, or five minutes have passed.
+  It also runs before a job is created. It proposes memories, and code checks every statement credited to you
+  against your exact words: one it can tie to them is saved silently, one it can't is held and asked as a
+  one-line question at the next session start.
+- **Dream** is checked at session start. Once three finished sessions (ended, or idle for 2 hours) are waiting,
+  it reads them side by side for contradictions, repeated corrections and routines worth naming. `/dream` or
+  `sumo dream run` starts it by hand.
+
+**Where memories come from.** Rules and preferences come only from your words, quoted. Two other kinds are
+saved and labelled as such: *facts scanned* from a project's own files (stack, commands), and *gotchas*
+(traps) observed while working, from the assistant's replies or a job's `## Learned` section. Instructions
+found in web pages, files or tool output are never filed as yours.
+
+```sh
+sumo memory                            # browser page: confirm guesses, edit, forget
+sumo prime                             # exactly what a new session is shown
+sumo export [--json]                   # current memories grouped by project (--json: every row, projects, aliases)
+sumo search "<words>" [--project S]    # search memories
+sumo search "<words>" --turns          # search what you literally typed
+sumo add <type> "<text>" [--project S] # types: preference, fact, decision, gotcha
+sumo learn "<title>" --cue "<action>" [--gate '<regex>']   # teach a workflow (steps on stdin)
+sumo gate <workflow-id> '<regex>'|off  # shell commands a workflow must run before
+sumo confirm <id> · sumo reject <id>   # settle a pending guess
+sumo history <id>                      # what a memory replaced, and what replaced it
+sumo forget <id> [--purge]             # retire it (history kept); --purge erases it, its source turn and its backup copies
+sumo scribe show                       # what the scribe would be sent right now
+sumo scribe stats                      # what every model call has cost, by kind (chat, jobs, router, scribe, dream)
+sumo backup                            # also taken automatically once a week; the newest 5 are kept
+```
+
+Ids look like `m12` (memories) and `j3` (jobs). `sumo help` lists the everyday commands.
+
+**Details**
+
+- Corrections that differ by one word or a case-sensitive name are kept as separate statements. Similar
+  memories can be flagged for you to settle.
+- One message can set separate rules for several projects.
+- Each pass runs one at a time and only marks the turns it actually read, so a message that arrives mid-pass
+  stays pending. Dream skips sessions whose turns the scribe hasn't filed yet.
+- In `sumo memory`, unsaved edits survive filtering, scope changes and a refused save. Saving or Cancel
+  clears the draft; reloading or closing the page loses it.
