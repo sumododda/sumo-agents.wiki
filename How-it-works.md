@@ -36,14 +36,14 @@ model stops calling tools. The chat's request carries
 
 | When | What runs | Context cost |
 |---|---|---|
-| Session starts | The memory block: global preferences, workflows, projects, where you left off, open jobs, things to confirm. Where room is short, what has gone unused longest is left out first; a search still finds it. | ≤ 800 tokens (`prime.budget`), once |
+| Session starts | The memory block: global preferences, workflows, projects, where you left off, open jobs, things to confirm. Where room is short, what has gone unused longest is left out first; a search still finds it. | ≤ 800 tokens, once |
 | You send a message | Stored (up to 4,000 characters), secrets redacted. The first mention of a project adds its card after the cached prefix, its facts rescanned first if a file they come from changed or the scan is a week old. | 0, or ≤ 200 once per project |
 | Your message asks for a fix, feature or review | The matching [guide](https://github.com/sumododda/sumo-agents/wiki/Jobs#coding-guides) is added, once per session. | 0, or ~100–400 once per guide |
 | A command matches a guard | Refused before it runs, with the reason. | 0 |
 | A command prints more than 16k characters | A progress bar is shown as it was left, three or more of the same line as one line and a count, and a line over 2,000 characters by its start; then both ends are shown. The first and last 64K characters (redacted) are saved under `~/.sumo-agents/` (`jobs/<id>/output/`, or `logs/output/` for the chat), and the cut names the file so the model can read a range instead of re-running. Files older than a week are deleted on the next save. | 0 |
 | An edit's `old_str` doesn't match exactly | Retried with the file's line endings, then ignoring trailing spaces, then ignoring indentation (replacement re-indented). Still refused unless the match is unique; an ambiguous one names the lines each match starts on. The result says how it matched. | 0 |
 | A shell command is gated by a taught workflow (e.g. `--gate 'gh(-axi)? pr create'`) | Held back once per session (unless its steps already came in with your message); the agent gets the workflow's steps, follows them, then runs it. | 0 until it fires |
-| The chat ends a turn after editing files, but no declared check ran since | It is told which files and which check, and continued once. Screen: `held: 2 files edited, npm test not run`. Only edits that landed in the project count, not one refused or not found. `git status` doesn't count as a check; a project with no declared check is cleared by any command. Edits made through the shell aren't seen; `guides.auto off` turns this off. | ~50–75 tokens + 1 request |
+| The chat ends a turn after editing files, but no declared check ran since | It is told which files and which check, and continued once. Screen: `held: 2 files edited, npm test not run`. Only edits that landed in the project count, not one refused or not found. `git status` doesn't count as a check; a project with no declared check is cleared by any command. Edits made through the shell aren't seen. | ~50–75 tokens + 1 request |
 | The agent asks you something (its `ask` tool, or a turn that ends on a question) | Memory is searched with the question's words. A close match is handed back once and the agent continues; otherwise the question reaches you. | 0 unless memory answers |
 | A turn ends | The memory pass runs in the background if a pending message reads like a standing rule, three turns are waiting, or it last ran 5+ minutes ago (or never). Session start and end also run it for pending turns. | 0 |
 | A memory pass runs, or a session starts, and three finished conversations are waiting or a week has passed since the last tidy | The pass tidies as well as files: pairs judged, search terms filled in weekly, the conversations read side by side (see [Projects and memory](https://github.com/sumododda/sumo-agents/wiki/Projects-and-memory#memory)). | 0 |
@@ -67,8 +67,7 @@ and uses ~7 GB while answering. When the memory pass is on the local model,
 so a new model file or binary takes effect. Logs go to `~/.sumo-agents/logs/llama-server.log`.
 
 ```sh
-sumo config model.repo <org>/<repo>   # another GGUF repository
-sumo config model.file <name>.gguf    # file within it, then run: sumo setup
+sumo config model.url https://huggingface.co/<org>/<repo>/resolve/main/<name>.gguf   # another GGUF file, then run: sumo setup
 sumo config memory.model haiku        # run the memory pass on an API model that is on (or `off`)
 ```
 

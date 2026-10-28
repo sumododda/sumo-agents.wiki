@@ -81,7 +81,7 @@ taken out of a paste, and the screen says how many.
   thinking summary below it (`/thinking off` hides them). A request being sent again counts down
   (`retrying in 8s · attempt 2/6`). A checklist in the reply becomes a plan line under it
   (`plan 2/5 · next: …`). It says so if the model goes quiet for 20 seconds with nothing running.
-  `chat.motion off` keeps the line still.
+  `chat.screen still` keeps the line still.
 - **A summary line** after any turn that made calls or took 10+ seconds: duration, calls, files edited, output
   tokens, cost. If the turn took 10+ seconds and the window is in the background, it also rings a bell and sends
   a notification (OSC 9). So does a question waiting for your answer, and a background job's report.
@@ -98,7 +98,7 @@ old terminal output up rather than wiping it; resizing redraws from the top and 
 **Customize:** the working-line phrases come from `spinner.txt` (one per line, rotated every five seconds),
 and the lion shown in an empty chat from `logo.txt`.
 
-**Without colour or motion.** `chat.plain on` draws the chat for a screen reader: ASCII marks (`*` a call, `x` a
+**Without colour or motion.** `chat.screen plain` draws the chat for a screen reader: ASCII marks (`*` a call, `x` a
 failure, `>` before your messages), no frames or box drawing, nothing moving. `NO_COLOR` set to anything turns
 colour off on the whole screen. Every setting is in [Install](https://github.com/sumododda/sumo-agents/wiki/Install#configuration).
 

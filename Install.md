@@ -19,7 +19,8 @@ sumo chat                   # start talking
 To work on Sumo itself, run it from a clone instead (see [Development](https://github.com/sumododda/sumo-agents/wiki/Development)).
 
 The first `sumo setup` asks one question: where to download the local model from. Press Enter for the default
-(Hugging Face). The 2.5 GB model file goes to `~/.sumo-agents/models/` and is skipped if already there.
+(Hugging Face), or give another source's base URL, or the whole address of a `.gguf` file; it is kept as
+`model.url`. The 2.5 GB model file goes to `~/.sumo-agents/models/` and is skipped if already there.
 
 ```sh
 sumo setup --model-source <url>   # non-interactive
@@ -100,28 +101,27 @@ agent's own shell can read them but not change them.
 
 | Key | Default | What it does |
 |---|---|---|
-| `chat.model` | `opus` | Model for `sumo chat`. `auto` lets the local router pick model and effort per turn. |
-| `chat.effort` | `medium` | Effort when `chat.model` is a fixed model. |
-| `chat.notify` | `on` | Bell + notification when a long turn ends in a background window. |
-| `chat.motion` | `on` | `off` keeps the working line still: no colours flowing through it. |
-| `chat.plain` | `off` | `on` draws the chat for a screen reader: ASCII marks (`*` a call, `x` a failure), no frames or box drawing, nothing moving. |
 | `chat.budget` | `5` | Dollars a chat session costs before the screen says so, once; `0` never. |
-| `guides.auto` | `on` | `off` stops guides from loading unasked and stops holding turns with unchecked edits. |
-| `jobs.budget` | `10` | Dollars one job may spend before it is stopped, warned at 80%; `0` for no cap. |
-| `jobs.minutes` | `60` | Minutes one job may run before it is stopped, warned at 80%; `0` for no limit. |
-| `jobs.floor` | `haiku` | The smallest model a job may run on; the router is offered only the models from there up. `sonnet` keeps every job off Haiku. |
-| `jobs.escalate` | `on` | A worker's failed first attempt is retried once on the next model up. |
-| `jobs.review` | `risky` | Which verified work gets a reviewer without asking: `risky` (what the router called risky), `all` or `off`. |
+| `chat.effort` | `medium` | Effort when `chat.model` is a fixed model. |
+| `chat.model` | `opus` | Model for `sumo chat`. `auto` lets the local router pick model and effort per turn. |
+| `chat.notify` | `on` | Bell + notification when a long turn ends in a background window. |
+| `chat.screen` | `full` | `still` keeps the working line still: no colours flowing through it. `plain` draws the chat for a screen reader: ASCII marks (`*` a call, `x` a failure), no frames or box drawing, nothing moving. |
 | `jobs.advisor` | `off` | `on` lets a job's model ask the next model up for advice from inside a request; told at the third asking, stopped at the sixth. |
-| `shell.sandbox` | `on` | The agent's shell in the macOS sandbox ([Safety](https://github.com/sumododda/sumo-agents/wiki/Safety)). Read when a chat or job starts. |
-| `shell.network` | `on` | `off` keeps the sandboxed shell to this machine: loopback and local sockets only. |
-| `projects.home` | `~` | Where new projects are created. |
-| `scratch.days` | `14` | Days before a scratch folder nothing was written in is deleted. |
-| `prime.budget` | `800` | Token cap on the memory block that starts each session. |
+| `jobs.budget` | `10` | Dollars one job may spend before it is stopped, warned at 80%; `0` for no cap. |
+| `jobs.floor` | `haiku` | The smallest model a job may run on; the router is offered only the models from there up. `sonnet` keeps every job off Haiku. |
+| `jobs.minutes` | `60` | Minutes one job may run before it is stopped, warned at 80%; `0` for no limit. |
+| `jobs.review` | `risky` | Which verified work gets a reviewer without asking: `risky` (what the router called risky), `all` or `off`. |
 | `memory.model` | `local` | What the memory pass runs on: `local`, `off` (the chat model saves directly), or any API model that is on. The tidy's pairs and search terms run only on `local`. An upgrade carries `scribe.model` over; a `dream.model` set alone is not taken, so filing stays local. |
-| `model.source` | `https://huggingface.co` | Where the local model is downloaded from. |
-| `model.repo` | `Qwen/Qwen3-4B-GGUF` | GGUF repository on the model source. |
-| `model.file` | `Qwen3-4B-Q4_K_M.gguf` | File within it. Run `sumo setup` after changing. |
+| `model.url` | `https://huggingface.co/Qwen/Qwen3-4B-GGUF/resolve/main/Qwen3-4B-Q4_K_M.gguf` | The local model's download address: a `.gguf` file over https (plain http only on this machine). A token in it (`https://user:token@host/…`) is sent as a header and never shown. The file keeps its name under `models/`. Run `sumo setup` after changing it; `sumo setup --model-source <base>` puts a mirror in front of the same file. |
+| `projects.home` | `~` | Where new projects are created. |
+| `shell.network` | `on` | `off` keeps the sandboxed shell to this machine: loopback and local sockets only. |
+| `shell.sandbox` | `on` | The agent's shell in the macOS sandbox ([Safety](https://github.com/sumododda/sumo-agents/wiki/Safety)). Read when a chat or job starts. |
+
+**Settings that went away** carry over on upgrade, and `sumo config <old name>` says what each became:
+`chat.motion off` is `chat.screen still`, `chat.plain on` is `chat.screen plain`, and `model.source`, `model.repo`
+and `model.file` make `model.url`. Four are fixed now: the memory block holds 800 tokens (`prime.budget`), a
+scratch folder idle 14 days is deleted (`scratch.days`), a worker's failed first attempt is always retried one step
+up (`jobs.escalate`), and a message asking for a fix, feature or review always loads its guide (`guides.auto`).
 
 **API models.** Jobs and the chat can use `haiku`, `sonnet`, `opus` and `fable`. Each has an on/off switch on
 this machine. In US dollars per million tokens, as the ledger prices them:

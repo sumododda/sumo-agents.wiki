@@ -23,7 +23,7 @@ sumo project archive <slug>    # memories kept; `project add` brings it back
 
 **Scratch.** Work that belongs to no project happens in `~/.sumo-agents/scratch/`, one folder per chore. With
 no project named, tools start there; a job gets it as the project `scratch`. Nothing in scratch is
-remembered or checked, and a folder nothing was written in for 14 days (`scratch.days`) is deleted at the next
+remembered or checked, and a folder nothing was written in for 14 days is deleted at the next
 session start. To keep one, move it out and register it as a project.
 
 ## Memory

@@ -112,7 +112,7 @@ run it: sumo job run 27   (append & to carry on without waiting for it) — insi
 
 **Retried and reviewed without asking.** Once a worker closes, `sumo job run` and the chat go on:
 
-- A failed first attempt is retried once, one step up (`jobs.escalate`, on by default). A retry is not
+- A failed first attempt is retried once, one step up. A retry is not
   retried this way, nor one of several attempts, nor a job Sumo told to close near its budget, time or
   request limit; `sumo job retry` still does those.
 - Work verified DONE in git is reviewed by a reviewer job when the router called it risky (security,
@@ -160,12 +160,12 @@ Your message is matched against them by word stem — no model, no delay. Rules:
 - Priority: review, then fix, then feature ("review my fix" is a review; "fix the broken add button" is a fix).
 - A taught workflow that matches the same message wins.
 - In the chat, `review` becomes "delegate this to a reviewer", since code written in a session is never judged in it.
-- The screen shows `guide: fix` when one loads. `guides.auto off` disables matching; the commands still work.
+- The screen shows `guide: fix` when one loads.
 - `test/guides.test.mjs` holds 49 realistic messages with the guide each should load; 7 are known misses the
   test accepts.
 
 **For jobs:** `sumo job new --guide fix` pastes the guide into the brief. Without `--guide`, a worker gets `fix` or
-`feature` if its title and goal ask for one (not when `guides.auto` is off; `--guide none` for none), a reviewer
+`feature` if its title and goal ask for one (`--guide none` for none), a reviewer
 always gets `review.md`, and a scout gets none.
 
 ## Verifying a worker's DONE

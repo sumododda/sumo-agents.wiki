@@ -39,7 +39,8 @@ node --disable-warning=ExperimentalWarning probes/coding-eval.mjs --hard --route
 node --disable-warning=ExperimentalWarning probes/coding-eval.mjs --route sonnet/medium --drop AGENTS.md:32   # one prompt line gone
 ```
 
-`--no-guides` runs with `guides.auto` off and `--advisor` with `jobs.advisor` on, so one thing changes at a time.
+`--no-guides` runs with no guide loaded unasked (it sets `SUMO_AGENTS_GUIDES=off` for its own jobs) and `--advisor`
+with `jobs.advisor` on, so one thing changes at a time.
 `--drop <file>:<line>` takes one line of `AGENTS.md`, `prompts/*.md` or `guides/*.md` out for the run, with the
 file on disk untouched: a prompt line is a claim that it helps, and a run without it tests the claim. A line that
 isn't there is refused before anything is paid for.

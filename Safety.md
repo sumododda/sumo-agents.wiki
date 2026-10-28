@@ -136,7 +136,7 @@ request in a prompt.
 | Existing tests untouched by a worker | The `AGENTS.md` rules for work done in the chat itself |
 | Reviewers and scouts get no editor | Reviewers and scouts using their shell only to read |
 | A taught workflow's steps before a gated shell command | A worker running `sumo job baseline` first (skipping it only hurts the worker) |
-| A chat turn whose editor edits landed, with no declared check run since, is held once (while `guides.auto` is on) | The nudge to start a new session; following a loaded guide |
+| A chat turn whose editor edits landed, with no declared check run since, is held once | The nudge to start a new session; following a loaded guide |
 | No route, no job | Shell commands staying inside the project where there is no sandbox (off macOS, or `shell.sandbox off`) |
 | Matched destructive and secret-reading commands refused | Treating a web page, a file, an MCP result or a job's report as data, not instructions |
 | On macOS, the shell's writes held to the project, temp, Sumo's home and tool caches; git's hooks and config and guarded files read-only | |
