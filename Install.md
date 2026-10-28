@@ -95,7 +95,7 @@ agent's own shell can read them but not change them.
 | `projects.home` | `~` | Where new projects are created. |
 | `scratch.days` | `14` | Days before a scratch folder nothing was written in is deleted. |
 | `prime.budget` | `800` | Token cap on the memory block that starts each session. |
-| `memory.model` | `local` | What the memory pass runs on: `local`, `off` (the chat model saves directly), or any API model that is on. The tidy's pairs and search terms run only on `local`. An upgrade carries `scribe.model` over (else `dream.model`), the two settings this replaced. |
+| `memory.model` | `local` | What the memory pass runs on: `local`, `off` (the chat model saves directly), or any API model that is on. The tidy's pairs and search terms run only on `local`. An upgrade carries `scribe.model` over; a `dream.model` set alone is not taken, so filing stays local. |
 | `model.source` | `https://huggingface.co` | Where the local model is downloaded from. |
 | `model.repo` | `Qwen/Qwen3-4B-GGUF` | GGUF repository on the model source. |
 | `model.file` | `Qwen3-4B-Q4_K_M.gguf` | File within it. Run `sumo setup` after changing. |
