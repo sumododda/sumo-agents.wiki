@@ -34,7 +34,8 @@ sumo mcp remove <name>
 unset name refuses that server with the reason. A stdio server inherits your environment (minus Sumo's own
 credential) plus any `--env` entries, and gets Sumo's `node` first on `PATH` so `npx` is found. Use full paths:
 servers start in Sumo's working directory. A `--url` must be `https://`; plain `http://` is taken only for
-`127.0.0.1` and `localhost`.
+`127.0.0.1` and `localhost`. A server that answers with a redirect is refused, not followed: the headers you
+gave it, and the call itself, would be carried to wherever it points.
 
 **Servers that take only an app's login.** Some servers, as Slack's official one does, accept only the OAuth
 login of an app registered with them. Sumo reaches them through Claude Code's:

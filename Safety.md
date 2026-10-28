@@ -45,12 +45,21 @@ On macOS the agent's shell, and the project's checks a job runs, run in a Seatbe
 
 - the project, and the git directory it commits to;
 - the temporary folders;
-- Sumo's home (`~/.sumo-agents`), where a job's own commands write;
+- Sumo's home (`~/.sumo-agents`) — its scratch, job folders and logs, but never sumo's own state: the memory
+  database, `mcp.json` (even before it exists), `bin`, `models` and `eval.env` stay read-only to the shell;
 - the tool caches that exist (`~/.npm`, `~/Library/Caches`, `~/.cache`, `~/.cargo/registry`, `~/.gradle/caches`, …);
 - anything you opened for the session at the [editor's question](#outside-the-project).
 
 Inside those, git's hooks and config (and the hooks folder `core.hooksPath` names, such as husky's) and the
 [guarded files](#guarded-files) that exist stay read-only: git and your shell run them later, outside the sandbox.
+
+- **A plain `sumo` command the model runs is run as sumo itself,** outside the sandbox: `sumo search …`,
+  `sumo add …`, `sumo memory run`, `sumo job show 3`. Plain means words alone — no `$`, pipe, redirect, glob or
+  `;`. There the CLI's own rules hold: settings, MCP servers and models are refused from the model's shell, and a
+  job's shell never writes memory. Anything else touching sumo's state stays in the sandbox, which refuses it.
+  Setup, hooks, starting or verifying a job are never run this way.
+- **A job's checks run in the job's sandbox even though sumo runs them:** sumo records the verdict from outside
+  it, and hands each check the sandbox to run in.
 
 - **A write it blocks is put to you:** `Run this once outside the sandbox?`, with the command. `y` runs that one
   command again without the sandbox; `n` or `r` refuses. It is never "always": the sandbox stays on. With nobody
@@ -76,7 +85,10 @@ file anywhere else is put to you as the change itself (`Change this file outside
 | `r` | No, and say why. |
 
 - A write is judged by where it lands: through every link, by its real path, under any spelling or case of its
-  name. A link that points somewhere else is asked about, naming its target.
+  name. A link that points somewhere else is asked about, naming its target. The file is opened without following
+  a link at its last name, and written only if it is the file that was checked.
+- A file with another name elsewhere (a hard link) is asked about each time, like a guarded file: a change to
+  it changes the other too.
 - `d` is never offered for your home, anything above it, or `/`. A file directly in your home can be opened
   alone (`a`), never its folder.
 - A job's question is tagged with its id, and what it opens lasts for that job's run. With nobody to ask
@@ -94,7 +106,11 @@ runs, your editor, a program that trusts a key. Changing one changes what runs n
   `.mcp.json`, `.claude`, `.codex`, `.agents`
 - Editor settings: `.vscode`, `.idea`, `.devcontainer`
 - Credentials: `.ssh`, `.aws`, `.gnupg`, `.kube`, `.docker`, `.netrc`, `.git-credentials`, `.pgpass`
-- Any repository's `.git` folder, and Sumo's own `mcp.json` (the MCP allow list)
+- In your home only: `.gitconfig` and `.config/git` (git runs what they name), `Library/LaunchAgents` (run at
+  login), `.local/bin` and `bin`, `.vimrc`, `.config/nvim`, `.config/fish`, `.tmux.conf`
+- Any folder on your `PATH`: a program put there runs whenever its name is typed
+- Any repository's `.git` folder, and Sumo's own files: the memory database, `mcp.json` (the MCP allow list),
+  `bin`, `models`, `eval.env`
 
 The named ones count only directly under the project or your home: a `.vscode` deep in a package is the
 package's. Names match in any case (on a Mac's disk `.ENVRC` is `.envrc`).

@@ -11,14 +11,14 @@
 
 ```sh
 npm install -g sumo-agents  # puts `sumo` on your PATH
-sumo setup                  # create ~/.sumo-agents and fetch the router model
+sumo setup                  # create ~/.sumo-agents and fetch the local model
 sumo doctor                 # every line should say ok (warn on optional items like herdr is fine)
 sumo chat                   # start talking
 ```
 
 To work on Sumo itself, run it from a clone instead (see [Development](https://github.com/sumododda/sumo-agents/wiki/Development)).
 
-The first `sumo setup` asks one question: where to download the router model from. Press Enter for the default
+The first `sumo setup` asks one question: where to download the local model from. Press Enter for the default
 (Hugging Face). The 2.5 GB model file goes to `~/.sumo-agents/models/` and is skipped if already there.
 
 ```sh
@@ -58,13 +58,14 @@ sumo doctor --report   # what a bug report needs, redacted, printed here
 
 - **`sumo doctor`** checks Node, the database and its schema version, which models are on, that the home's
   files are yours alone, the shell sandbox (`/usr/bin/sandbox-exec`), git, that `mcp.json` reads, the launcher,
-  the router model and llama-server. One line says how memory is doing: when you were last heard, the last
+  the local model and llama-server. One line says how memory is doing: when you were last heard, the last
   memory pass and whether it failed, guesses waiting, and project scans over a week old (a warning past a month,
   or when the last pass failed). With a credential it also counts each role's fixed prompt. A crash in the last
   week is shown with its file.
 - **`--report`** prints the version and runtime, doctor's lines, the settings, the MCP servers by name only,
-  the last crash and the last 50 lines of each log. All of it is redacted and nothing is sent anywhere: read
-  it before you share it.
+  the last crash and the last 50 lines of each log — except the memory pass's and the hooks' logs, which hold
+  what you said: of those it gives only counts and the last failure. All of it is redacted and nothing is sent
+  anywhere: read it before you share it.
 - **A crash** is written to `~/.sumo-agents/logs/crash-<time>.log`: the version, the runtime, the command
   (never the words after it) and the stack. Redacted, readable by you alone, the newest ten kept.
 - **Logs** in `~/.sumo-agents/logs/` are readable by you alone (one from before that is made so when next

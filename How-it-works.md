@@ -120,7 +120,7 @@ on a set written by the author; the local models ran at temperature 0, Haiku at 
 | Always-loaded prompt (`AGENTS.md`) | ≤ 650 tokens. A job's `prompts/agent.md` ≤ 250, each guide ≤ 550, `sumo help` ≤ 25 lines. A test holds every limit. |
 
 **Where the money went.** `sumo cost [--days N] [--project S]` reads the ledger: the total, then each kind and
-model, each split into uncached input, cache reads, cache writes and output (and searches). A project's share is
+model (the chat, each job role, the router, and the memory pass's filing and tidying), each split into uncached input, cache reads, cache writes and output (and searches). A project's share is
 its jobs and the chat sessions its card came up in. Then the cache rewrites: requests that read under 10k from the
 cache and wrote most of their context again, under five minutes after the request before, and what that cost.
 Then why: every request that wrote its context again is given its cause when it happens, whatever the gap: the

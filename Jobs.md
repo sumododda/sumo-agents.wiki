@@ -129,7 +129,7 @@ Findings heading is stored on the job it judged as its Important count. That is 
 
 **Testing the router.** `test/router-probes.mjs` runs the real router in a throwaway home over 18 labelled
 tasks, each with the cheapest and dearest acceptable route, and reports how many were routed too high or too
-low. It needs `sumo setup` done (the router model and llama-server) and takes about two minutes. Run it after
+low. It needs `sumo setup` done (the local model and llama-server) and takes about two minutes. Run it after
 changing the router's prompt, history or model:
 
 ```sh

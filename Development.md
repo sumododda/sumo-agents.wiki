@@ -47,8 +47,8 @@ isn't there is refused before anything is paid for.
 Each job prints `PASS`, `FAIL` or `FALSE DONE` (said DONE but was wrong, counted separately since nobody
 re-checks a DONE), with route, requests, time and cost, plus a total line. With `--runs N` the total also gives
 pass^N (tasks that passed every run) beside pass@N (passed at least once): a wide gap is a harness that isn't
-consistent. It needs a credential and the router model, runs in its own home, and reads the real one only for
-the router model, the llama-server path and which models are on; a pinned route turns its model on in that home.
+consistent. It needs a credential and the local model, runs in its own home, and reads the real one only for
+the local model, the llama-server path and which models are on; a pinned route turns its model on in that home.
 Run it before and after a change, on a pinned route, more than once: eight tasks is a small sample.
 
 The eval is itself tested (`test/coding-eval.test.mjs`, `test/coding-eval-hard.test.mjs`): stand-in agents run

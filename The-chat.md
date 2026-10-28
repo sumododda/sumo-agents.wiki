@@ -71,7 +71,7 @@ taken out of a paste, and the screen says how many.
 - **Tool calls:** a command shows its first three lines, and while it runs, its last three lines of output and the
   elapsed time. When done: the first two and last three lines of output, without the command's colour codes;
   output that reads as a diff is drawn in green and red. A failed call is marked `✗`. Reads in a row are one
-  line: `Read 3 files (a.js, b.js, +1)`. A new file shows its top. An edit shows as a numbered diff with a line
+  line, by file name (a folder only when two names clash): `Read 3 files (a.js, b.js, +1)`. A new file shows its top. An edit shows as a numbered diff with a line
   of context and a `+1 −1` count: each removed line stands over the line that replaced it, the changed part
   marked in reverse video.
 - **Replies** rendered as markdown: bold, italics, lists, task boxes, quotes, code blocks in their language's
@@ -109,7 +109,9 @@ One question stands at a time, above the box, with the keys that answer it named
 - **The model's own question,** asked before it builds: its options are numbered. The arrows and Enter pick one,
   `1`–`9` picks that one, or type an answer of your own. A pick is kept as your decision.
 - **A call waiting for your word** stands in a yellow panel of its own, showing exactly what would run or change
-  (a change as `-`/`+` lines). Each kind takes only its own keys, and a key that answers nothing explains them:
+  (a change as `-`/`+` lines), as plain text: no colour or terminal code from the call itself is drawn. A long line
+  wraps rather than being cut, a long run of spaces shows as `⟨N spaces⟩`, and past the panel's cap it says how
+  many characters are not shown. Each kind takes only its own keys, and a key that answers nothing explains them:
   - a command the sandbox blocked: `y` runs it once outside the sandbox, `n` no;
   - a change to a file outside the project: `y` once, `a` that file for the session, `d` its directory for the
     session, `n` no;
