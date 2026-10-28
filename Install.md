@@ -113,7 +113,7 @@ this machine. In US dollars per million tokens, as the ledger prices them:
 
 Haiku has a second rate card for a prompt over 100K tokens, cache reads included: $0.50 in, $2.50 out, $0.05
 a cache read. Writing the cache costs 1.25× input on every model. A reply Opus, Sonnet or Fable declines may
-be answered by the API on another model (`fallbacks`, not sent on a Claude Code token); the ledger prices the
+be answered by the API on another model (`fallbacks`, on an API key and a Claude Code token alike); the ledger prices the
 model that answered.
 
 ```sh

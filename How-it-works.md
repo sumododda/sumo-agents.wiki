@@ -13,8 +13,7 @@ model stops calling tools. The chat's request carries
   server-side on another model, and the ledger prices the model that answered. Haiku has none;
 - **its effort** as `output_config.effort`. A new effort on the same model, set with `/model`, is said in the
   conversation instead (a system message carrying only the effort), so the cached history isn't written again; a
-  new model writes it again either way. On a Claude Code token neither the fallbacks nor that message is sent,
-  and the request's own effort changes.
+  new model writes it again either way. A Claude Code token takes both, as an API key does.
 
 **Reliability**
 
