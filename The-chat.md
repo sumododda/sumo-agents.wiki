@@ -1,16 +1,22 @@
 ## Using the chat
 
-Run `sumo chat` and talk. Piped input (`echo … | sumo chat`) prints plain lines instead of the full screen.
+Run `sumo chat` and talk. Started inside a registered project, the chat works there from the start. Piped input
+(`echo … | sumo chat`) prints plain lines instead of the full screen.
 
 ### Commands
 
 | Command | What it does |
 |---|---|
 | `/fix`, `/feature`, `/review` | Load that [coding guide](https://github.com/sumododda/sumo-agents/wiki/Jobs#coding-guides) for this message. |
-| `/model [model] [effort]` | Show or set the chat model, e.g. `/model opus high`, `/model haiku`, `/model auto`. Changing the model costs one uncached turn. |
-| `/new` | Start a fresh session. The old one scrolls up; it is not wiped. Refused while a background job is at work. |
-| `/resume [id]` | Without an id, list saved sessions (newest first, heavy ones marked). With one, reopen it and redraw its last five turns. Refused while a background job is at work. |
-| `/copy` · `/copy code` | Copy the last reply, or its last code block, to the clipboard exactly as written. |
+| `/model [model] [effort]` | Show or set the chat model, e.g. `/model opus high`, `/model haiku`, `/model auto`. A new effort on the same model keeps the cache (it is said in the conversation); a new model costs one uncached turn. |
+| `/new`, `/clear` | Start a fresh session. The old one scrolls up; it is not wiped. Refused while a background job is at work. |
+| `/handoff` | The model writes a hand-off of this session, and a fresh one starts from it (see [below](#context-and-sessions)). |
+| `/resume [id]` | Without an id, list saved sessions (newest first, heavy ones marked). With one, reopen it and redraw its last five turns; that is refused while a background job is at work. |
+| `/undo` | Put back the files the editor changed in the last turn that changed any; again for the turn before. Changes made through the shell are not tracked. |
+| `/copy` · `/copy code` · `/copy 2` | Copy the last reply, or its last code block, to the clipboard exactly as written. A number goes further back. |
+| `/context` | How full the context is, and what the session has cost: tokens and dollars by model. |
+| `/export [path]` | Write the conversation to a Markdown file: the path given, or `~/.sumo-agents/exports/`. |
+| `/thinking on` · `off` | Show or hide the model's thinking under the working line. |
 | `/dream` | Tidy the memory now and report what changed. |
 | `/memory` | Open the memory in your browser. |
 | `/mcp` | List MCP servers, their tools and what may run unasked. |
@@ -19,48 +25,73 @@ Run `sumo chat` and talk. Piped input (`echo … | sumo chat`) prints plain line
 | `/help` | List commands and keys. |
 | `/exit`, `/quit` | Leave. |
 
+A mistyped command is answered with the nearest one: `no command /hlep — did you mean /help?`
+
 From the shell: `sumo chat --model M --effort E` starts on that route, and `sumo chat --resume [id]` reopens a
-session (the newest if no id).
+session (the newest if no id). Leaving says the command that picks the session up again, and what it cost.
 
 ### Keys
 
 | Key | Action |
 |---|---|
+| Enter | Send. While the model works, it reads the message with its next step (see below). |
 | `\`+Enter, Shift-Enter, Option-Enter, Ctrl-J | New line |
-| Up | Previous messages (last 50, kept across sessions). On an empty box, takes back a queued message. |
+| Up / Down | Between the lines of the message, then through what you sent before (last 50, kept across sessions). On an empty box, Up takes back a queued message. |
+| Ctrl-R | Search what you sent before: type to narrow, Ctrl-R again to go further back, Enter keeps it, Esc puts your draft back |
+| `?` | On an empty box: the keys most reached for |
 | `/` | Command menu |
 | `@` + letters | Insert a file path from the project's git tree (Enter or Tab to accept, Esc to dismiss) |
+| `1`–`9` | On a question, with an empty box: pick that option |
 | Ctrl-V | Paste an image from the clipboard (macOS). Dropping an image file also works. |
 | Ctrl-G | Edit the message in `$VISUAL` / `$EDITOR` |
 | Ctrl-O | Open the whole conversation, every command and its full output, in `$PAGER` (or `less`) |
 | Esc | Close the menu or an open job; otherwise stop the current turn |
-| Ctrl-C | Clear the box. On an empty box: stop the running turn, or press twice within 2 s to exit. |
+| Ctrl-C | Clear the box (Up or Ctrl-Y brings it back). On an empty box: stop the running turn, or press twice within 2 s to exit. |
 | Ctrl-D | Exit (on an empty box) |
-| Ctrl-A / Ctrl-E, Ctrl-U / Ctrl-K, Ctrl-W, Option-←/→ | Readline-style editing (`/help` lists them all) |
+| Ctrl-L | Draw the screen again |
+| Ctrl-Z | Suspend the chat to the shell when nothing is at work; `fg` brings it back |
+| Ctrl-A / Ctrl-E, Ctrl-B / Ctrl-F, Ctrl-U / Ctrl-K, Ctrl-W, Option-Backspace / Option-D, Option-←/→ | Readline-style editing (`/help` lists them all) |
+| Ctrl-Y · Ctrl-_ | Put back what was cut last · undo the last change to the box |
 | Down, then Enter | Step onto a background job and open it (see [Jobs](https://github.com/sumododda/sumo-agents/wiki/Jobs#jobs-and-delegation)) |
+
+A paste of more than 12 lines or 2,000 characters stands in the box as a marker (`[Pasted text #1 +120 lines]`)
+and is sent whole. Characters nobody sees (direction overrides, zero-width spaces, invisible tag letters) are
+taken out of a paste, and the screen says how many.
 
 ### Sending while it works
 
 - A **message** sent mid-turn is read with the model's next request, in the same turn (shown as `next step:`,
   or `when j<id> reports:` while the turn waits on a job).
-- A **command or image** waits for the turn to end (shown as `queued:`).
+- A **command, `!` line or image** waits for the turn to end (shown as `queued:`).
 - Stopping the turn puts everything queued back in the box.
 
 ### What the screen shows
 
+- **The header:** the route, the version (`sumo 0.4.0`) and the folder.
 - **Your messages** at full weight with a bar down the side. Images appear as `[Image #1]`.
-- **Tool calls:** a command shows its first lines, and while it runs, its last three lines of output and the
-  elapsed time. When done: the first two and last three lines of output. Edits show as numbered diffs with
-  context and a `+1 −1` count.
-- **Replies** rendered as markdown: bold, italics, lists, task boxes, quotes, code blocks and tables.
-- **A working line** while the model is busy, with the last three lines of its thinking summary below it
-  (every model but Haiku). It says so if the model goes quiet for 20 seconds with nothing running.
-- **A summary line** after any turn that made calls or took 10+ seconds: duration, calls, files edited, cost.
-  If the turn took 10+ seconds and the window is in the background, it also rings a bell and sends a
-  notification (OSC 9). So does an MCP call waiting for your approval, and a background job's report.
+- **Tool calls:** a command shows its first three lines, and while it runs, its last three lines of output and the
+  elapsed time. When done: the first two and last three lines of output, without the command's colour codes;
+  output that reads as a diff is drawn in green and red. A failed call is marked `✗`. Reads in a row are one
+  line: `Read 3 files (a.js, b.js, +1)`. A new file shows its top. An edit shows as a numbered diff with a line
+  of context and a `+1 −1` count: each removed line stands over the line that replaced it, the changed part
+  marked in reverse video.
+- **Replies** rendered as markdown: bold, italics, lists, task boxes, quotes, code blocks in their language's
+  colours, and tables (one too wide for the window, with three columns or more, is shown a record per row).
+  Addresses are links.
+- **A working line** while the model is busy: the time, the output tokens so far, and the last three lines of its
+  thinking summary below it (`/thinking off` hides them). A request being sent again counts down
+  (`retrying in 8s · attempt 2/6`). A checklist in the reply becomes a plan line under it
+  (`plan 2/5 · next: …`). It says so if the model goes quiet for 20 seconds with nothing running.
+  `chat.motion off` keeps the line still.
+- **A summary line** after any turn that made calls or took 10+ seconds: duration, calls, files edited, output
+  tokens, cost. If the turn took 10+ seconds and the window is in the background, it also rings a bell and sends
+  a notification (OSC 9). So does a question waiting for your answer, and a background job's report.
   `chat.notify off` turns this off.
 - **The status line** under the box: model and effort, context size, session cost, and the project and branch.
-- **The window title:** `sumo · <project>`, marked while working or waiting.
+  The size turns yellow past 60k and red past 150k, where `/handoff` is added beside it. Past `chat.budget`
+  dollars the screen says so once, and the cost turns yellow.
+- **The window title:** `sumo · <project>`, marked while working or waiting. Where the terminal draws one, the
+  tab shows a progress mark while the chat works.
 
 The memory block goes to the model, not the screen (only warnings in it are shown). Opening the chat scrolls
 old terminal output up rather than wiping it; resizing redraws from the top and does wipe it.
@@ -68,26 +99,56 @@ old terminal output up rather than wiping it; resizing redraws from the top and 
 **Customize:** the working-line phrases come from `spinner.txt` (one per line, rotated every five seconds),
 and the lion shown in an empty chat from `logo.txt`.
 
+**Without colour or motion.** `chat.plain on` draws the chat for a screen reader: ASCII marks (`*` a call, `x` a
+failure, `>` before your messages), no frames or box drawing, nothing moving. `NO_COLOR` set to anything turns
+colour off on the whole screen. Every setting is in [Install](https://github.com/sumododda/sumo-agents/wiki/Install#configuration).
+
+### Questions
+
+One question stands at a time, above the box, with the keys that answer it named under it.
+
+- **The model's own question,** asked before it builds: its options are numbered. The arrows and Enter pick one,
+  `1`–`9` picks that one, or type an answer of your own. A pick is kept as your decision.
+- **A call waiting for your word** stands in a yellow panel of its own, showing exactly what would run or change
+  (a change as `-`/`+` lines). Each kind takes only its own keys, and a key that answers nothing explains them:
+  - a command the sandbox blocked: `y` runs it once outside the sandbox, `n` no;
+  - a change to a file outside the project: `y` once, `a` that file for the session, `d` its directory for the
+    session, `n` no;
+  - a change to a guarded file: `y` once, `n` no;
+  - an MCP tool not on the allow list: `y` once, `a` always, `n` no.
+
+Any of these can be refused with your reason: `r`, type why, Enter (Esc goes back to the question). The model reads
+it as what to do instead. Esc stops the turn; for a background job's call it refuses just that call. Questions from
+several jobs queue, and the one shown says how many wait behind it. What each kind guards is on the
+[Safety](https://github.com/sumododda/sumo-agents/wiki/Safety#outside-the-project) page.
+
 ## Context and sessions
 
 Model quality drops with the absolute size of the context, not the fraction of the window used, and the drop
 is measurable from tens of thousands of tokens. **A new task deserves a new session.**
 
 - **Gauge.** The context size (to the nearest k) is shown in the status line, or the plain prompt
-  (`sumo opus · high 92k>`). With your next message after the context passes 80k, the agent is told once to
-  finish the current piece and suggest `/new`; past 150k, to stop and note where it is. `/new` resets this.
+  (`sumo opus · high 92k>`); `/context` shows it against 150k. With your next message after the context passes
+  60k, the agent is told once to finish the piece in hand and suggest `/handoff`; past 150k, to note where it is
+  and suggest `/handoff` or `/new` now. A fresh session resets this.
 - **Boundary nudge.** `sumo job finish` and `sumo job abandon` suggest `/new` when the latest chat session is
-  past 80k.
+  past 60k.
+- **Hand-off.** `/handoff` asks the model for a hand-off of the piece in hand: the task as given, decisions and
+  why, what was tried, what is done and what is next, the files, commands and error text, what you said. A fresh
+  session starts with it, and it rides in with your next message. If none can be written, the session goes on.
 - **Nothing is lost.** When a reply reports finished work on a project, the memory writer records where it
   stopped (a finished job records itself), and the next session's memory block brings back the latest three.
   Open jobs resume from their briefs. `/resume` restores a session whole for 30 days, for the price of one
   uncached turn.
-- **Old tool output is cleared first.** Past 60k tokens the API drops the oldest tool results, keeping the
-  last five; the conversation itself is untouched.
+- **Old tool output is cleared first.** Past 100k tokens the API drops the oldest tool results, at least 40k at a
+  time, keeping the last five. Each clear writes the conversation to the cache again, so it is done rarely and in
+  big pieces. Your answers to the model's questions are never cleared; the conversation itself is untouched.
 - **Jobs are compacted, not stopped.** At 150k tokens (at the end of a tool round), a job's conversation is
   summarized server-side, keeping the task, decisions, attempts, progress, next step and exact names and
-  errors. The job continues from the summary, pointed at `sumo job brief <id>` for anything left out. Not
-  repeated within three turns. The chat isn't compacted; it keeps its nudges.
+  errors. The files it changed, its last check verdict and its notes ride after the summary. The job continues
+  from it, pointed at `sumo job brief <id>` for anything left out. Not repeated within three turns. A request
+  refused as "prompt is too long" is summarized once the same way and sent again. The chat isn't compacted; it
+  has its nudges and `/handoff`.
 - **Resumed sessions carry no thinking.** A thinking block is bound to the exact history it was made in, and a
   saved session has secrets redacted and images removed. `/resume` sends the words and calls only.
 

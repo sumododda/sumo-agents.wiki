@@ -6,6 +6,7 @@
 - [llama.cpp](https://github.com/ggml-org/llama.cpp) (`brew install llama.cpp`), for the local model that
   routes jobs and writes memory
 - One of `ANTHROPIC_API_KEY` or `CLAUDE_CODE_OAUTH_TOKEN` (from `claude setup-token`) in the environment
+- `git`, for a job's worktree, its change and the checks that judge it (`sumo doctor` warns without it)
 - Optional: `herdr` (`brew install herdr`), which opens a tab per job so you can watch it work
 
 ```sh
@@ -39,23 +40,55 @@ sumo setup --bin-dir <dir>        # where to link `sumo` (or --no-link to skip l
 
 ```sh
 npm update -g sumo-agents   # the newest release
-sumo doctor                 # the first line shows the running version
+sumo --version              # which sumo is running (sumo doctor's first line: the version, or a clone's commit)
 ```
 
 Every release is published from `main` by the repository's own workflow, with provenance. The database
-migrates itself on next open. Your memory in `~/.sumo-agents/` is untouched. Start a new `sumo chat` to pick up the new code. Re-run `sumo setup` only if `sumo doctor` asks, for instance after a change of Node version.
+migrates itself on next open, after copying itself beside it (`memory.db.pre-v<N>.bak`, N the version it was
+at; the newest three are kept), so an upgrade that goes wrong can be undone by hand. A database from a newer
+sumo is refused, never opened. Your memory in `~/.sumo-agents/` is untouched. Start a new `sumo chat` to pick up the new code. Re-run `sumo setup` only if `sumo doctor` asks, for instance after a change of Node version.
+
+## When something goes wrong
+
+```sh
+sumo doctor            # every check: ok, warn or FAIL, each with what to run
+sumo doctor --fix      # make the home's files private again (0600, folders 0700)
+sumo doctor --report   # what a bug report needs, redacted, printed here
+```
+
+- **`sumo doctor`** checks Node, the database and its schema version, which models are on, that the home's
+  files are yours alone, the shell sandbox (`/usr/bin/sandbox-exec`), git, that `mcp.json` reads, the launcher,
+  the router model and llama-server. With a credential it also counts each role's fixed prompt. A crash in
+  the last week is shown with its file.
+- **`--report`** prints the version and runtime, doctor's lines, the settings, the MCP servers by name only,
+  the last crash and the last 50 lines of each log. All of it is redacted and nothing is sent anywhere: read
+  it before you share it.
+- **A crash** is written to `~/.sumo-agents/logs/crash-<time>.log`: the version, the runtime, the command
+  (never the words after it) and the stack. Redacted, readable by you alone, the newest ten kept.
+- **Logs** in `~/.sumo-agents/logs/` are moved aside to `<name>.1` once past 1 MB, so each takes at most 2 MB.
 
 ## Configuration
 
-Set with `sumo config <key> <value>`; `sumo config` alone lists them.
+Set with `sumo config <key> <value>`; `sumo config <key>` shows one, `sumo config` alone lists them. The
+agent's own shell can read them but not change them.
 
 | Key | Default | What it does |
 |---|---|---|
 | `chat.model` | `opus` | Model for `sumo chat`. `auto` lets the local router pick model and effort per turn. |
-| `chat.effort` | `high` | Effort when `chat.model` is a fixed model. |
+| `chat.effort` | `medium` | Effort when `chat.model` is a fixed model. |
 | `chat.notify` | `on` | Bell + notification when a long turn ends in a background window. |
+| `chat.motion` | `on` | `off` keeps the working line still: no colours flowing through it. |
+| `chat.plain` | `off` | `on` draws the chat for a screen reader: ASCII marks (`*` a call, `x` a failure), no frames or box drawing, nothing moving. |
+| `chat.budget` | `5` | Dollars a chat session costs before the screen says so, once; `0` never. |
 | `guides.auto` | `on` | `off` stops guides from loading unasked and stops holding turns with unchecked edits. |
+| `jobs.budget` | `10` | Dollars one job may spend before it is stopped, warned at 80%; `0` for no cap. |
+| `jobs.minutes` | `60` | Minutes one job may run before it is stopped, warned at 80%; `0` for no limit. |
+| `jobs.floor` | `haiku` | The smallest model a job may run on; the router is offered only the models from there up. `sonnet` keeps every job off Haiku. |
+| `jobs.escalate` | `on` | A worker's failed first attempt is retried once on the next model up. |
+| `jobs.review` | `risky` | Which verified work gets a reviewer without asking: `risky` (what the router called risky), `all` or `off`. |
 | `jobs.advisor` | `off` | `on` lets a job's model ask the next model up for advice from inside a request; told at the third asking, stopped at the sixth. |
+| `shell.sandbox` | `on` | The agent's shell in the macOS sandbox ([Safety](https://github.com/sumododda/sumo-agents/wiki/Safety)). Read when a chat or job starts. |
+| `shell.network` | `on` | `off` keeps the sandboxed shell to this machine: loopback and local sockets only. |
 | `projects.home` | `~` | Where new projects are created. |
 | `scratch.days` | `14` | Days before a scratch folder nothing was written in is deleted. |
 | `prime.budget` | `800` | Token cap on the memory block that starts each session. |
@@ -66,7 +99,19 @@ Set with `sumo config <key> <value>`; `sumo config` alone lists them.
 | `model.file` | `Qwen3-4B-Q4_K_M.gguf` | File within it. Run `sumo setup` after changing. |
 
 **API models.** Jobs and the chat can use `haiku`, `sonnet`, `opus` and `fable`. Each has an on/off switch on
-this machine.
+this machine. In US dollars per million tokens, as the ledger prices them:
+
+| Name | API id | Input | Output | Cache read |
+|---|---|---|---|---|
+| `haiku` | `claude-haiku-5-5` | $0.10 | $0.50 | $0.01 |
+| `sonnet` | `claude-sonnet-5-5` | $2 | $10 | $0.10 |
+| `opus` | `claude-opus-5-5` | $4 | $20 | $0.20 |
+| `fable` | `claude-fable-5-1` | $10 | $50 | $0.25 |
+
+Haiku has a second rate card for a prompt over 100K tokens, cache reads included: $0.50 in, $2.50 out, $0.05
+a cache read. Writing the cache costs 1.25× input on every model. A reply Opus, Sonnet or Fable declines may
+be answered by the API on another model (`fallbacks`, not sent on a Claude Code token); the ledger prices the
+model that answered.
 
 ```sh
 sumo models                  # each model: on or off, its API id, and why
@@ -83,3 +128,8 @@ won't run a job that was routed to it earlier. `sumo doctor` fails if no model i
 
 - `SUMO_AGENTS_HOME`: use a directory other than `~/.sumo-agents` (e.g. a second profile).
 - `SUMO_AGENTS_CHECK_TIMEOUT_MS`: time limit per project check (default 9 minutes).
+- `NO_COLOR`: set to anything but empty, turns colour off everywhere, the chat screen included. A
+  `FORCE_COLOR` you set wins.
+- `ANTHROPIC_AUTH_TOKEN`: a bearer token, used when neither `ANTHROPIC_API_KEY` nor `CLAUDE_CODE_OAUTH_TOKEN`
+  is set; with `ANTHROPIC_BASE_URL`, for a gateway in front of the API. Like the other two, it never reaches
+  the agent's shell.

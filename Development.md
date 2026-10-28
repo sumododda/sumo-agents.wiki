@@ -4,6 +4,7 @@
 git clone https://github.com/sumododda/sumo-agents.git ~/sumo-agents && cd ~/sumo-agents
 npm ci                     # install locked dependencies
 node bin/sumo.mjs setup    # point ~/.sumo-agents/bin/sumo at this clone instead of the package
+npm run build:bin          # optional: a standalone binary in dist/sumo-agents/ (needs Bun); move the folder whole
 ```
 
 Then `sumo` runs straight from the repo, so edited code is live immediately. A release is a commit on
@@ -12,7 +13,7 @@ Then `sumo` runs straight from the repo, so edited code is live immediately. A r
 ```sh
 npm test                                                           # offline suite, recorded answers, no real model calls
 node probes/scope-accuracy.mjs                                     # live: local memory writer on 30 turns, $0, ~90 s
-node probes/scope-accuracy.mjs haiku                               # same turns on Haiku, ~9 cents
+node probes/scope-accuracy.mjs haiku                               # same turns on Haiku, a few cents
 node --disable-warning=ExperimentalWarning test/router-probes.mjs  # live: the router's grading set
 node --disable-warning=ExperimentalWarning probes/coding-eval.mjs  # live: eight small jobs, scored on what they never saw
 ```
@@ -20,7 +21,8 @@ node --disable-warning=ExperimentalWarning probes/coding-eval.mjs  # live: eight
 ### The coding eval
 
 The offline suite can't tell whether a change to the loop, prompts, tools or router makes jobs come out right
-more often or cheaper. `probes/coding-eval.mjs` runs eight small real jobs (six worker, two scout). Each is a
+more often or cheaper. `probes/coding-eval.mjs` runs eight small real jobs (six worker, two scout), or with
+`--hard` four harder ones (three worker, one scout) for when every route passes the first eight. Each is a
 one-page project written fresh, handed over as a brief, and scored on what the job never saw: hidden tests, files
 it was told not to touch, a test it was asked to add, and for scouts the answer lines the report must give.
 
@@ -32,16 +34,28 @@ node --disable-warning=ExperimentalWarning probes/coding-eval.mjs --list
 node --disable-warning=ExperimentalWarning probes/coding-eval.mjs                         # routed by the router
 node --disable-warning=ExperimentalWarning probes/coding-eval.mjs --route sonnet/medium   # pin the route: only the harness varies
 node --disable-warning=ExperimentalWarning probes/coding-eval.mjs --task cart-quantity --runs 3 --json before.json
+node --disable-warning=ExperimentalWarning probes/coding-eval.mjs --hard --route sonnet/medium            # the harder four
+node --disable-warning=ExperimentalWarning probes/coding-eval.mjs --route sonnet/medium --drop AGENTS.md:32   # one prompt line gone
 ```
 
-Each job prints `PASS`, `FAIL` or `FALSE DONE` (said DONE but was wrong, counted separately since nobody
-re-checks a DONE), with route, requests, time and cost, plus a total line. It needs a credential and the router
-model, runs in its own home, and reads the real one only for the router model, the llama-server path and which
-models are on. Run it before and after a change, on a pinned route, more than once: eight tasks is a small sample.
+`--no-guides` runs with `guides.auto` off and `--advisor` with `jobs.advisor` on, so one thing changes at a time.
+`--drop <file>:<line>` takes one line of `AGENTS.md`, `prompts/*.md` or `guides/*.md` out for the run, with the
+file on disk untouched: a prompt line is a claim that it helps, and a run without it tests the claim. A line that
+isn't there is refused before anything is paid for.
 
-The eval is itself tested (`test/coding-eval.test.mjs`): stand-in agents run the tasks through the real job
-machinery, and the score must tell a correct agent (passes all eight) from a sloppy one (the lazy fix, the idle
-DONE, the edited test, the report with an extra name).
+Each job prints `PASS`, `FAIL` or `FALSE DONE` (said DONE but was wrong, counted separately since nobody
+re-checks a DONE), with route, requests, time and cost, plus a total line. With `--runs N` the total also gives
+pass^N (tasks that passed every run) beside pass@N (passed at least once): a wide gap is a harness that isn't
+consistent. It needs a credential and the router model, runs in its own home, and reads the real one only for
+the router model, the llama-server path and which models are on; a pinned route turns its model on in that home.
+Run it before and after a change, on a pinned route, more than once: eight tasks is a small sample.
+
+The eval is itself tested (`test/coding-eval.test.mjs`, `test/coding-eval-hard.test.mjs`): stand-in agents run
+the tasks through the real job machinery, and the score must tell a correct agent (passes every task) from a
+sloppy one (the lazy fix, the idle DONE, the edited test, the report with an extra name).
+
+The chat screen is tested as you see it: `test/fixtures/fake-tty.mjs` is a terminal that isn't there. Tests run
+the real screen in it at a given width, type keys into it and read what it shows.
 
 ## Repository layout
 
@@ -51,34 +65,43 @@ prompts/               agent.md (job system prompt) · scribe.md, dream.md (memo
 guides/                fix, feature, review (auto-loaded) · memory, projects, workflows, delegation (read on demand)
 bin/sumo.mjs           the `sumo` CLI entry point
 spinner.txt, logo.txt  the working-line phrases and the empty-chat lion
+scripts/build-bin.mjs  `npm run build:bin`: the standalone binary, built with Bun
 
 src/
   cli.mjs              command parsing and dispatch
   setup.mjs            setup, doctor, config defaults, the model download
   catalog.mjs          the API models and their on/off switches
   auth.mjs             credentials and the API client
+  paths.mjs            where the home and the repo are · sqlite.mjs node:sqlite, or bun:sqlite in the binary
 
   chat.mjs             the chat · hooks.mjs session policy as events
   ui.mjs               the chat screen (Ink, loaded only by `sumo chat`) · editor.mjs the input box · tty.mjs markdown on the terminal
-  loop.mjs             the agent loop every conversation runs in
+  loop.mjs             the agent loop every conversation runs in · advisor.mjs a job asking the next model up
   tools.mjs            the shell and editor, with their policy · guard.mjs the refused commands
+  sandbox.mjs          the macOS sandbox around the model's shell
   web.mjs              web search and fetch · mcp.mjs MCP servers, transports, allow list
   sessions.mjs         sessions, turns, context thresholds, saved state · transcript.mjs · images.mjs
+  lock.mjs             one holder per job run or chat session · logs.mjs Sumo's own logs, rotated, and crash files
 
-  memory.mjs           the memory store · db.mjs SQLite schema and full-text search
+  memory.mjs           the memory store · db.mjs SQLite schema, migrations and full-text search
+  render.mjs           memories as an agent reads them · text.mjs words, stems, token estimates, did-you-mean
   scribe.mjs           the writer pass · dream.mjs the consolidation pass · apply.mjs the only way a suggestion becomes a memory
   prime.mjs            the block a session starts with · recall.mjs searching memory before asking
   workflows.mjs        taught workflows and their gates · guides.mjs auto-loaded guides
-  redact.mjs           secret scrubbing · page.mjs, page.html the `sumo memory` page · export.mjs
+  redact.mjs           secret scrubbing · page.mjs, page.html the `sumo memory` page · export.mjs export and backups
 
   projects.mjs         the project registry · scan.mjs, card.mjs what a project declares, as a card
   jobs.mjs             jobs · jobtools.mjs the tools a job gets · verify.mjs the checks behind DONE
+  worktree.mjs         a second worker's own git worktree, and bringing its change back
   route.mjs            routing for jobs and `auto` chat turns, and per-route stats
-  local-server.mjs     the llama-server behind the router and memory passes · model.mjs calls to it and the API
+  cost.mjs             `sumo cost`: the ledger by kind and model, and why the cache was written again
+  local-server.mjs     the llama-server behind the router and memory passes · model.mjs calls to it and the API, and the prices
   herdr.mjs            a Herdr tab per job, to watch it work
 
 test/                  offline suite (`*.test.mjs`), plus router-probes.mjs, the live router grading set
-probes/                live measurements: memory scope, the coding eval (tasks in coding-eval-tasks.mjs)
+test/fixtures/         stand-ins: a fake terminal, llama-server and MCP server
+probes/                live measurements: memory scope, the coding eval (tasks in coding-eval-tasks.mjs and coding-eval-hard.mjs)
 ```
 
-Stack: Node, the Anthropic SDK, Ink, and SQLite full-text search (`node:sqlite`, FTS5).
+Stack: Node, the Anthropic SDK, Ink and React, and SQLite full-text search (`node:sqlite`, FTS5; `bun:sqlite` in
+the standalone binary).
