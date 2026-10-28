@@ -50,8 +50,9 @@ local model unless `memory.model` says otherwise, one pass at a time, and does w
   labelling retires nothing, and a pair is asked about once. Weekly, it also fills in search terms and a topic for
   memories that have none. Then it reads the waiting conversations side by side, beside up to 60 memories (those
   related to what was said, a slice of the oldest that moves on each pass, and the newest), for contradictions,
-  repeated corrections and routines worth naming, and for two memories that say one thing in words no pair shares
-  ("I prefer short answers" and "keep your replies brief"), raised for you the same way. It never files again what
+  repeated corrections and routines worth naming. Every new rule is also checked once against the others where it
+  applies, so two that say one thing in words no pair shares ("I prefer short answers" and "keep your replies
+  brief") are raised for you the same way. It never files again what
   the filing already took from the same sentence. Pairs and search terms are the local model's alone: on an API
   model the pass skips them. A tidy that fails is not tried again by itself for six hours, so a local model that is
   down never turns every turn into a failed pass; `sumo memory run --tidy` tidies now, whatever is due. A pass that would retire more than ten
