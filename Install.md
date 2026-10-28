@@ -54,6 +54,7 @@ sumo is refused, never opened. Your memory in `~/.sumo-agents/` is untouched. St
 sumo doctor            # every check: ok, warn or FAIL, each with what to run
 sumo doctor --fix      # make the home's files private again (0600, folders 0700)
 sumo doctor --report   # what a bug report needs, redacted, printed here
+sumo backup restore    # put the newest copy of the database back, keeping the damaged one aside
 ```
 
 - **`sumo doctor`** checks Node, the database and its schema version, which models are on, that the home's
@@ -70,6 +71,27 @@ sumo doctor --report   # what a bug report needs, redacted, printed here
   (never the words after it) and the stack. Redacted, readable by you alone, the newest ten kept.
 - **Logs** in `~/.sumo-agents/logs/` are readable by you alone (one from before that is made so when next
   written), and are moved aside to `<name>.1` once past 1 MB, so each takes at most 2 MB.
+- **A database that will not open** ("file is not a database") is said, by any command and by doctor, with the
+  newest copy on hand: the weekly backups in `~/.sumo-agents/backups/` and the copies made before an upgrade
+  (`memory.db.pre-v<N>.bak`). `sumo backup restore` checks that copy, moves the damaged database aside as
+  `memory.db.damaged-<time>` (nothing is deleted), and puts the copy in its place; `sumo backup restore <file>`
+  takes the one you name. Only you can: the model's shell is refused.
+
+## Uninstall
+
+`sumo setup` made three things: `~/.sumo-agents` (memory, the local model, logs, backups), a `sumo` link in a
+folder on your PATH, and — while the local model is in use — a llama-server. Export your memory first if you
+want to keep it (`sumo export --json > sumo-memory.json`), then:
+
+```sh
+pkill -f "$HOME/.sumo-agents/models"   # the local model's server, if one is running
+for d in $(echo "$PATH" | tr ':' ' '); do [ "$(readlink "$d/sumo" 2>/dev/null)" = "$HOME/.sumo-agents/bin/sumo" ] && rm "$d/sumo"; done
+npm uninstall -g sumo-agents
+rm -rf ~/.sumo-agents
+```
+
+Sumo writes nothing else: no shell profile, no other tool's settings. If you added `sumo hook` to a harness's
+hook configuration yourself, remove those lines there. llama.cpp stays: `brew uninstall llama.cpp` if you want.
 
 ## Configuration
 
