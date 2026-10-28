@@ -121,6 +121,9 @@ added and took away, and everything secondary is faint.
   window the token count gives way first, then the phrase is cut between words; `esc to interrupt` always stays.
   While a question waits for your answer the line steps aside, and the question alone says so.
   `chat.screen still` keeps the line still.
+- **A question to approve** is a yellow `ask` row with a bar down the side of all it covers, its keys under it. In a
+  window too short for all of what would run, it shows as much as fits and counts the rest — answer `n` and ask for
+  less — so the screen and your scrollback are never wiped to draw it. The call it is about stands over it in one row.
 - **Errors** are named `error`, marked `✗`, and go on under their own words; what the API said comes faint underneath. A failure the
   API meets is said in words with what to do — a request it refused for a reason of its own (an image too big, a
   model it does not know) as `the API refused the request`, with its reason below.
