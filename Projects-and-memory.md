@@ -6,7 +6,9 @@ works there from the start.
 
 Each project gets a **card**: path, stack, commands, your rules for it and known gotchas. The card is added to
 the conversation the first time the project comes up, its facts read again first when a file they come from has
-changed or the scan is a week old. It also lists what is *missing*, e.g.
+changed, appeared or gone, or the scan is a week old (a swap file or an editor's save of something else in the
+folder does not count). It carries the project's waiting questions too, when the session did not start in its
+folder. It also lists what is *missing*, e.g.
 `not set up here: a lint command, a CI workflow`, so "nothing failed" is never mistaken for "it was
 checked". A `check` script or Makefile target counts as the project's gate and stands in for test and lint.
 
@@ -35,18 +37,24 @@ local model unless `memory.model` says otherwise, one pass at a time, and does w
 - **Filing,** every time. It proposes memories, and code checks every statement credited to you against your
   exact words: one it can tie to them is saved silently. One it can't is held as a guess and asked as a one-line
   question when a session starts, but only when it is about something you typed, and never twice. A guess about
-  a project is asked only in sessions about that project, and only for 14 days; then it waits on the memory page.
-  A one-off request ("fix the login bug", "make the button blue") is not filed as a rule: the model is told not
-  to, and code turns away what reads like one.
+  a project is asked only in sessions about that project — at the start of one opened in its folder, or with its
+  card the first time the chat names it — and only for 14 days; then it waits on the memory page. A one-off
+  request ("fix the login bug", "make the button blue", "rename the config file", "tell me if it passes") is not
+  filed as a rule: the model is told not to, and code turns away what reads like one. Code reads narrowly, so a
+  rule is never lost: a condition ("before pushing", "every new file") makes it a rule, and a longer sentence about
+  "the X" is left to the model.
 - **Tidying,** once three finished conversations (ended, or idle for 2 hours) are waiting, or a week has passed
-  since the last tidy (counted from the oldest memory if there was none). Code picks pairs of memories that share
-  words, a topic or a search term, and the local model labels each: the same thing, one replacing the other, a
-  conflict, or unrelated. A pair that says one thing or cannot both be true is raised for you to settle; the
+  since the last tidy (counted from the oldest memory if there was none). Code picks pairs of memories in the same
+  scope that share three words, or two and a topic or search term, the best ten at a time, and the local model
+  labels each: the same thing, one replacing the other, a conflict, or unrelated. A pair that says one thing or cannot both be true is raised for you to settle; the
   labelling retires nothing, and a pair is asked about once. Weekly, it also fills in search terms and a topic for
   memories that have none. Then it reads the waiting conversations side by side, beside up to 60 memories (those
   related to what was said, a slice of the oldest that moves on each pass, and the newest), for contradictions,
-  repeated corrections and routines worth naming. Pairs and search terms are the local model's alone: on an API
-  model the pass skips them. `sumo memory run --tidy` tidies now. A pass that would retire more than ten
+  repeated corrections and routines worth naming, and for two memories that say one thing in words no pair shares
+  ("I prefer short answers" and "keep your replies brief"), raised for you the same way. It never files again what
+  the filing already took from the same sentence. Pairs and search terms are the local model's alone: on an API
+  model the pass skips them. A tidy that fails is not tried again by itself for six hours, so a local model that is
+  down never turns every turn into a failed pass; `sumo memory run --tidy` tidies now, whatever is due. A pass that would retire more than ten
   memories, or more than a quarter of the global ones or of one project's, is a rewrite: none of its
   replacements is taken.
 
