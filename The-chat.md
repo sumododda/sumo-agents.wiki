@@ -8,10 +8,10 @@ Run `sumo chat` and talk. Started inside a registered project, the chat works th
 | Command | What it does |
 |---|---|
 | `/fix`, `/feature`, `/review` | Load that [coding guide](https://github.com/sumododda/sumo-agents/wiki/Jobs#coding-guides) for this message. |
-| `/model [model] [effort]` | Show or set the chat model, e.g. `/model opus high`, `/model haiku`, `/model auto`. A new effort on the same model keeps the cache (it is said in the conversation); a new model costs one uncached turn. |
+| `/model [model] [effort]` | Show or set the chat model, e.g. `/model opus high`, `/model haiku`, `/model auto`; it answers as the status line says the route (`opus · high`). Tab after `/model ` lists the models with what each is for, the one in use marked `(current)`, and then the efforts. A new effort on the same model keeps the cache (it is said in the conversation); a new model costs one uncached turn. |
 | `/new`, `/clear` | Start a fresh session. The old one scrolls up; it is not wiped. Refused while a background job is at work. |
 | `/handoff` | The model writes a hand-off of this session, and a fresh one starts from it (see [below](#context-and-sessions)). |
-| `/resume [id]` | Without an id, list saved sessions (newest first, heavy ones marked). With one, reopen it and redraw its last five turns; that is refused while a background job is at work. |
+| `/resume [id]` | Without an id, list saved sessions (newest first, heavy ones marked) and say how to open one. With one, reopen it and redraw its last five turns; that is refused while a background job is at work. |
 | `/undo` | Put back the files the editor changed in the last turn that changed any; again for the turn before. Changes made through the shell are not tracked. |
 | `/copy` · `/copy code` · `/copy 2` | Copy the last reply, or its last code block, to the clipboard exactly as written. A number goes further back. |
 | `/context` | How full the context is, and what the session has cost: tokens and dollars by model. |
@@ -21,10 +21,11 @@ Run `sumo chat` and talk. Started inside a registered project, the chat works th
 | `/mcp` | List MCP servers, their tools and what may run unasked. |
 | `/stop [job]` | Stop a background job (e.g. `/stop j43`). |
 | `! <command>` | Run a shell command yourself, including ones the agent is refused. The model sees its output. |
-| `/help` | List commands and keys. |
+| `/help` | The commands and the keys most reached for, a row each with a few words beside it. |
 | `/exit`, `/quit` | Leave. |
 
-A mistyped command is answered with the nearest one: `no command /hlep — did you mean /help?`
+A mistyped command is answered under what you typed, with the nearest one: `no command /hlep — did you mean /help?`
+Like `/copy` with nothing to copy, that is a note, not an error: nothing went wrong.
 
 From the shell: `sumo chat --model M --effort E` starts on that route, and `sumo chat --resume [id]` reopens a
 session (the newest if no id). Leaving says the command that picks the session up again, and what it cost.
@@ -44,12 +45,12 @@ session (the newest if no id). Leaving says the command that picks the session u
 | Ctrl-V | Paste an image from the clipboard (macOS). Dropping an image file also works. |
 | Ctrl-G | Edit the message in `$VISUAL` / `$EDITOR` |
 | Ctrl-O | Open the whole conversation, every command and its full output, in `$PAGER` (or `less`) |
-| Esc | Close the menu or an open job; otherwise stop the current turn |
+| Esc | Close the menu or an open job; otherwise interrupt the current turn |
 | Ctrl-C | Clear the box (Up or Ctrl-Y brings it back). On an empty box: stop the running turn, or press twice within 2 s to exit. |
 | Ctrl-D | Exit (on an empty box) |
 | Ctrl-L | Draw the screen again |
 | Ctrl-Z | Suspend the chat to the shell when nothing is at work; `fg` brings it back |
-| Ctrl-A / Ctrl-E, Ctrl-B / Ctrl-F, Ctrl-U / Ctrl-K, Ctrl-W, Option-Backspace / Option-D, Option-←/→ | Readline-style editing (`/help` lists them all) |
+| Ctrl-A / Ctrl-E, Ctrl-B / Ctrl-F, Ctrl-U / Ctrl-K, Ctrl-W, Option-Backspace / Option-D, Option-←/→ | Readline-style editing |
 | Ctrl-Y · Ctrl-_ | Put back what was cut last · undo the last change to the box |
 | Down, then Enter | Step onto a background job and open it (see [Jobs](https://github.com/sumododda/sumo-agents/wiki/Jobs#jobs-and-delegation)) |
 
@@ -68,16 +69,20 @@ taken out of a paste, and the screen says how many.
 
 - **The header:** the route, the version (`sumo 0.4.0`) and the folder the tools work in. Opened in a folder that is
   not a project, that is scratch, and the header says so: `sumo project add .` there makes the folder a project.
+  Until something is said, a faint line under it suggests what to try.
 - **Your messages** at full weight with a bar down the side. Images appear as `[Image #1]`.
 - **Tool calls:** a command shows its first three lines, and while it runs, its last three lines of output and the
   elapsed time. When done: the first two and last three lines of output, without the command's colour codes;
-  output that reads as a diff is drawn in green and red. A failed call is marked `✗`. Reads in a row are one
+  output that reads as a diff is drawn in green and red. A failed call is marked `✗`. A file in the project is named
+  from it, in the call and in what came back; one outside by its whole path, spelled the same in the call and in the
+  question that asks about it. Reads in a row are one
   line, by file name (a folder only when two names clash): `Read 3 files (a.js, b.js, +1)`. A new file shows its top. An edit shows as a numbered diff with a line
   of context and a `+1 −1` count: each removed line stands over the line that replaced it, the changed part
   marked in reverse video.
 - **Replies** rendered as markdown: bold, italics, lists, task boxes, quotes, code blocks in their language's
   colours, and tables (one too wide for the window, with three columns or more, is shown a record per row).
-  Addresses are links.
+  Addresses are links. The line still arriving never shows a half-made mark: an open code span is drawn as code
+  already, a link by its words until its address has come.
 - **A working line** while the model is busy: the time, the output tokens so far, and the last three lines of its
   thinking summary below it (`/thinking off` hides them). A request being sent again counts down
   (`retrying in 8s · attempt 2/6`); the scroll says why once, and again only when the reason changes. A reply
@@ -85,7 +90,11 @@ taken out of a paste, and the screen says how many.
   `the reply broke off: … · asking again`. A checklist in the reply becomes a plan line under it
   (`plan 2/5 · next: …`). It says so if the model goes quiet for 20 seconds with nothing running. In a narrow
   window the token count gives way first, then the phrase is cut between words; `esc to interrupt` always stays.
+  While a question waits for your answer the line steps aside, and the question alone says so.
   `chat.screen still` keeps the line still.
+- **Errors** are marked `✗` and go on under their own words; what the API said comes faint underneath. A failure the
+  API meets is said in words with what to do — a request it refused for a reason of its own (an image too big, a
+  model it does not know) as `the API refused the request`, with its reason below.
 - **A reply the model declines** is dropped from the screen, and an error says what to do: rephrase the request,
   or `/model` to try another model.
 - **A summary line** after any turn that made calls or took 10+ seconds: duration (from a second up), calls, files
@@ -102,7 +111,8 @@ The memory block goes to the model, not the screen (only warnings in it are show
 old terminal output up rather than wiping it; resizing redraws from the top and does wipe it.
 
 **Customize:** the working-line phrases come from `spinner.txt` (one per line, rotated every five seconds),
-and the lion shown in an empty chat from `logo.txt`.
+and the lion shown in an empty chat from `logo.txt` — whole, in the middle of the window, when the window has room
+for it; a window too short, or a menu that takes its rows, leaves it out rather than cutting it.
 
 **Without colour or motion.** `chat.screen plain` draws the chat for a screen reader: words, not pictures (no logo,
 the name said rather than drawn in blocks), ASCII marks (`*` a call, `x` a failure, `>` before your messages), no
@@ -131,7 +141,8 @@ One question stands at a time, above the box, with the keys that answer it named
   - an MCP tool not on the allow list: `y` once, `a` always, `n` no.
 
 Any of these can be refused with your reason: `r`, type why, Enter (Esc goes back to the question). The model reads
-it as what to do instead. Esc stops the turn; for a background job's call it refuses just that call. Questions from
+it as what to do instead. Esc interrupts the turn (`esc to interrupt`, as the working line says it); for a background
+job's call it refuses just that call. Questions from
 several jobs queue, and the one shown says how many wait behind it. What each kind guards is on the
 [Safety](https://github.com/sumododda/sumo-agents/wiki/Safety#outside-the-project) page.
 

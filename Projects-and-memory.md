@@ -52,7 +52,9 @@ local model unless `memory.model` says otherwise, one pass at a time, and does w
   related to what was said, a slice of the oldest that moves on each pass, and the newest), for contradictions,
   repeated corrections and routines worth naming. Every new rule is also checked once against the others where it
   applies, so two that say one thing in words no pair shares ("I prefer short answers" and "keep your replies
-  brief") are raised for you the same way. It never files again what
+  brief") are raised for you the same way. A pair the model names by number while reading — and a small model can
+  name the wrong one — is judged again on its own, the two memories side by side, before it is put to you; one judged
+  unrelated is dropped and not asked again. It never files again what
   the filing already took from the same sentence. Pairs and search terms are the local model's alone: on an API
   model the pass skips them. A tidy that fails is not tried again by itself for six hours, so a local model that is
   down never turns every turn into a failed pass; `sumo memory run --tidy` tidies now, whatever is due. A pass that would retire more than ten
@@ -99,6 +101,9 @@ sumo backup                            # also taken automatically once a week; t
 Ids look like `m12` (memories) and `j3` (jobs). `sumo help` lists the everyday commands and `sumo help <command>`
 every option of one; a mistyped command or flag is answered with the nearest (`sumo: unknown command "serch" — did
 you mean "search"? See: sumo help`). `search`, `show`, `project list` and `job list` take `--json` for a script.
+Every command exits 0 when it did what it was asked, 1 when it understood and did not (what it names is not there,
+not in a state for it, or not the asker's to do) or failed, 2 when the command line was wrong, and 4 when it needs an
+Anthropic credential this shell does not have.
 
 **Details**
 
@@ -107,6 +112,8 @@ you mean "search"? See: sumo help`). `search`, `show`, `project list` and `job l
   any session, when both are global).
 - A memory can carry up to six search terms beside its words, in words its body doesn't use (`lint` for a rule
   about eslint). They are searched, and `sumo show` labels them as the writer's, not your words.
+- Search finds a Japanese, Chinese or Korean word inside a longer run of text (`テスト` in `日本語のテスト`), in
+  memories and with `--turns`; other languages are matched by whole words and their stems, as before.
 - When the memory block runs out of room, what has gone unused longest is left out first. A search still finds
   it, and being found brings it back.
 - One message can set separate rules for several projects.

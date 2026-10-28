@@ -82,10 +82,17 @@ sumo backup restore    # put the newest copy of the database back, keeping the d
 
 ## Uninstall
 
-`sumo setup` made three things: `~/.sumo-agents` (memory, the local model, logs, backups), a `sumo` link in a
-folder on your PATH, and — while the local model is in use — a llama-server. To keep your memory for a later
-install, copy a backup out first (`sumo backup`, then copy the file it names out of `~/.sumo-agents`); after
-reinstalling, `sumo backup restore <that file> --yes` puts it back. `sumo export --json` gives a readable copy. Then:
+```sh
+sumo uninstall              # shows what it will remove and asks; --yes in a script
+npm uninstall -g sumo-agents
+```
+
+`sumo uninstall` looks first, then asks you to type `uninstall`. It copies your memory out beside the home
+(`sumo-memory-<time>.db`; after a reinstall `sumo backup restore <that file> --yes` puts it back, and
+`--discard-memory` skips the copy), stops every llama-server serving this home's models, removes the `sumo` links on
+your PATH that run this home's launcher, and removes what `sumo setup` made in the home — anything else there (an
+`eval.env` of yours) is left and named. A home that is your home folder, or above it, is refused; so is the model's
+shell. By hand, the same is:
 
 ```sh
 pkill -f "$HOME/.sumo-agents/models"   # the local model's server, if one is running

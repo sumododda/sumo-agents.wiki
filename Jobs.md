@@ -84,10 +84,13 @@ answers with a model, an effort and a one-sentence reason. It runs locally, cost
 second once loaded.
 
 ```
-created j27 [worker·sumo-agents·running] Session hygiene: context gauge …
+created j27 [worker·sumo-agents·not started] Session hygiene: context gauge …
 route: opus/high — router: a new feature across hooks and sessions with tests; policy: a first attempt runs at high effort at most (the router said opus/xhigh)
 run it: sumo job run j27   (append & to carry on without waiting for it) — inside the chat: delegate with job j27
 ```
+
+An open job is said as it is: `not started` until a run takes it, `running` while one holds it, `stopped` when a
+stop (its budget, its time, Esc) left it open, `needs_input` while it waits on you.
 
 - **Code holds the answer to a few rules,** and says so after the router's reason (`policy: …`). There are
   no override flags or per-project rules.
