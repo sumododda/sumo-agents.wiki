@@ -122,6 +122,7 @@ request in a prompt.
 | The editor's changes outside the project and to guarded files asked first; secret files never shown | |
 | Anthropic credentials withheld from the agent's commands; env dumps refused; secrets redacted | |
 | The model's shell refused the MCP allow list, the models and the configuration; a job refused every memory write | |
+| What a job learned while it read the web or an MCP server held for you to confirm | |
 | A key or token in a worker's change blocks `DONE` | |
 | A job's model and effort set on the request from its route | |
 | A job stopped at its budget and time limit (`jobs.budget`, `jobs.minutes`) | |

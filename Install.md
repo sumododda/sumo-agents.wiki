@@ -58,14 +58,17 @@ sumo doctor --report   # what a bug report needs, redacted, printed here
 
 - **`sumo doctor`** checks Node, the database and its schema version, which models are on, that the home's
   files are yours alone, the shell sandbox (`/usr/bin/sandbox-exec`), git, that `mcp.json` reads, the launcher,
-  the router model and llama-server. With a credential it also counts each role's fixed prompt. A crash in
-  the last week is shown with its file.
+  the router model and llama-server. One line says how memory is doing: when you were last heard, the last
+  memory pass and whether it failed, guesses waiting, and project scans over a week old (a warning past a month,
+  or when the last pass failed). With a credential it also counts each role's fixed prompt. A crash in the last
+  week is shown with its file.
 - **`--report`** prints the version and runtime, doctor's lines, the settings, the MCP servers by name only,
   the last crash and the last 50 lines of each log. All of it is redacted and nothing is sent anywhere: read
   it before you share it.
 - **A crash** is written to `~/.sumo-agents/logs/crash-<time>.log`: the version, the runtime, the command
   (never the words after it) and the stack. Redacted, readable by you alone, the newest ten kept.
-- **Logs** in `~/.sumo-agents/logs/` are moved aside to `<name>.1` once past 1 MB, so each takes at most 2 MB.
+- **Logs** in `~/.sumo-agents/logs/` are readable by you alone (one from before that is made so when next
+  written), and are moved aside to `<name>.1` once past 1 MB, so each takes at most 2 MB.
 
 ## Configuration
 
@@ -92,8 +95,7 @@ agent's own shell can read them but not change them.
 | `projects.home` | `~` | Where new projects are created. |
 | `scratch.days` | `14` | Days before a scratch folder nothing was written in is deleted. |
 | `prime.budget` | `800` | Token cap on the memory block that starts each session. |
-| `scribe.model` | `local` | Who writes memory: `local`, `off` (the chat model saves directly), or any API model that is on. |
-| `dream.model` | `local` | Same choices, for the dream pass. |
+| `memory.model` | `local` | What the memory pass runs on: `local`, `off` (the chat model saves directly), or any API model that is on. The tidy's pairs and search terms run only on `local`. An upgrade carries `scribe.model` over (else `dream.model`), the two settings this replaced. |
 | `model.source` | `https://huggingface.co` | Where the local model is downloaded from. |
 | `model.repo` | `Qwen/Qwen3-4B-GGUF` | GGUF repository on the model source. |
 | `model.file` | `Qwen3-4B-Q4_K_M.gguf` | File within it. Run `sumo setup` after changing. |
@@ -116,7 +118,7 @@ model that answered.
 ```sh
 sumo models                  # each model: on or off, its API id, and why
 sumo models discover         # ask the API again which ones this credential can use
-sumo models disable fable    # keep one out of the chat, router and memory passes (`enable` undoes it)
+sumo models disable fable    # keep one out of the chat, router and memory pass (`enable` undoes it)
 ```
 
 `sumo setup` checks once (`GET /v1/models/<id>` per model) and turns off the ones your credential lacks.

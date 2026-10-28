@@ -14,6 +14,7 @@ Then `sumo` runs straight from the repo, so edited code is live immediately. A r
 npm test                                                           # offline suite, recorded answers, no real model calls
 node probes/scope-accuracy.mjs                                     # live: local memory writer on 30 turns, $0, ~90 s
 node probes/scope-accuracy.mjs haiku                               # same turns on Haiku, a few cents
+node probes/memory-quality.mjs                                     # live: memory over time, five scenarios, $0 locally
 node --disable-warning=ExperimentalWarning test/router-probes.mjs  # live: the router's grading set
 node --disable-warning=ExperimentalWarning probes/coding-eval.mjs  # live: eight small jobs, scored on what they never saw
 ```
@@ -57,11 +58,22 @@ sloppy one (the lazy fix, the idle DONE, the edited test, the report with an ext
 The chat screen is tested as you see it: `test/fixtures/fake-tty.mjs` is a terminal that isn't there. Tests run
 the real screen in it at a given width, type keys into it and read what it shows.
 
+### The memory probe
+
+`probes/memory-quality.mjs` asks whether memory stays right over time. Twelve scripted lines in five
+conversations go through the real hooks in a fresh home; the memory pass files after each conversation and tidies
+at the end. Five scenarios are judged on what memory then holds: a correction replaces what it corrects, a thing
+said twice in other words is one memory, two facts that cannot both be true are raised, a standing rule is kept in
+its project, and a request for work is never filed. `--runs k` uses k fresh homes and gives pass^k beside pass@k;
+`--model m` runs the pass on another model, to compare. On the local model it costs $0; it reads the real home
+only for the model file and llama-server. Its judges are tested on final states made by hand
+(`test/memory-quality.test.mjs`).
+
 ## Repository layout
 
 ```
 AGENTS.md              the chat's system prompt (its Coding section also goes to every job)
-prompts/               agent.md (job system prompt) · scribe.md, dream.md (memory passes)
+prompts/               agent.md (job system prompt) · scribe.md, dream.md (the memory pass: filing, tidying)
 guides/                fix, feature, review (auto-loaded) · memory, projects, workflows, delegation (read on demand)
 bin/sumo.mjs           the `sumo` CLI entry point
 spinner.txt, logo.txt  the working-line phrases and the empty-chat lion
@@ -85,7 +97,7 @@ src/
 
   memory.mjs           the memory store · db.mjs SQLite schema, migrations and full-text search
   render.mjs           memories as an agent reads them · text.mjs words, stems, token estimates, did-you-mean
-  scribe.mjs           the writer pass · dream.mjs the consolidation pass · apply.mjs the only way a suggestion becomes a memory
+  keeper.mjs           the memory pass · scribe.mjs its filing · dream.mjs its tidying · apply.mjs the only way a suggestion becomes a memory
   prime.mjs            the block a session starts with · recall.mjs searching memory before asking
   workflows.mjs        taught workflows and their gates · guides.mjs auto-loaded guides
   redact.mjs           secret scrubbing · page.mjs, page.html the `sumo memory` page · export.mjs export and backups
@@ -95,12 +107,12 @@ src/
   worktree.mjs         a second worker's own git worktree, and bringing its change back
   route.mjs            routing for jobs and `auto` chat turns, and per-route stats
   cost.mjs             `sumo cost`: the ledger by kind and model, and why the cache was written again
-  local-server.mjs     the llama-server behind the router and memory passes · model.mjs calls to it and the API, and the prices
+  local-server.mjs     the llama-server behind the router and the memory pass · model.mjs calls to it and the API, and the prices
   herdr.mjs            a Herdr tab per job, to watch it work
 
 test/                  offline suite (`*.test.mjs`), plus router-probes.mjs, the live router grading set
 test/fixtures/         stand-ins: a fake terminal, llama-server and MCP server
-probes/                live measurements: memory scope, the coding eval (tasks in coding-eval-tasks.mjs and coding-eval-hard.mjs)
+probes/                live measurements: memory scope, memory quality, the coding eval (tasks in coding-eval-tasks.mjs and coding-eval-hard.mjs)
 ```
 
 Stack: Node, the Anthropic SDK, Ink and React, and SQLite full-text search (`node:sqlite`, FTS5; `bun:sqlite` in

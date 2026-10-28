@@ -5,7 +5,8 @@ you and registers it. Any name it had to look up becomes an alias. Started insid
 works there from the start.
 
 Each project gets a **card**: path, stack, commands, your rules for it and known gotchas. The card is added to
-the conversation the first time the project comes up. It also lists what is *missing*, e.g.
+the conversation the first time the project comes up, its facts read again first when a file they come from has
+changed or the scan is a week old. It also lists what is *missing*, e.g.
 `not set up here: a lint command, a CI workflow`, so "nothing failed" is never mistaken for "it was
 checked". A `check` script or Makefile target counts as the project's gate and stands in for test and lint.
 
@@ -13,7 +14,7 @@ checked". A `check` script or Makefile target counts as the project's gate and s
 sumo project add <path> [--slug S] [--alias A]
 sumo project show <slug>
 sumo project list [--all]      # --all includes archived projects
-sumo project rescan <slug>     # after adding a test/lint/check command
+sumo project rescan <slug>     # now, rather than when the card next comes up
 sumo project alias <slug> <alias>
 sumo project archive <slug>    # memories kept; `project add` brings it back
 ```
@@ -26,18 +27,28 @@ session start. To keep one, move it out and register it as a project.
 ## Memory
 
 Everything you type is stored as you typed it, secrets redacted (a message over 4,000 characters is cut; slash
-commands are not stored). Two background passes turn it into memory:
+commands are not stored). One background pass, the **memory pass**, turns it into memory. It runs at session
+start and end, before a job is created, and after a turn once a message reads like a lasting rule ("always",
+"never", "from now on", "remember" …), three turns are waiting, or five minutes have passed. It runs on the
+local model unless `memory.model` says otherwise, one pass at a time, and does what is due:
 
-- **Scribe** runs in batches: at session start and end, and after a turn once a message reads like a lasting
-  rule ("always", "never", "from now on", "remember" …), three turns are waiting, or five minutes have passed.
-  It also runs before a job is created. It proposes memories, and code checks every statement credited to you
-  against your exact words: one it can tie to them is saved silently. One it can't is held and asked as a
-  one-line question at the next session start, but only when it is about something you typed, and never twice.
-  It is told never to file a one-off request ("fix the login bug") as a rule.
-- **Dream** is checked at session start. Once three finished sessions (ended, or idle for 2 hours) are waiting,
-  it reads them side by side for contradictions, repeated corrections and routines worth naming. `/dream` or
-  `sumo dream run` starts it by hand. A pass that would retire more than ten memories, or more than a quarter of
-  the global ones or of one project's, is a rewrite: none of its replacements is taken.
+- **Filing,** every time. It proposes memories, and code checks every statement credited to you against your
+  exact words: one it can tie to them is saved silently. One it can't is held as a guess and asked as a one-line
+  question when a session starts, but only when it is about something you typed, and never twice. A guess about
+  a project is asked only in sessions about that project, and only for 14 days; then it waits on the memory page.
+  A one-off request ("fix the login bug", "make the button blue") is not filed as a rule: the model is told not
+  to, and code turns away what reads like one.
+- **Tidying,** once three finished conversations (ended, or idle for 2 hours) are waiting, or a week has passed
+  since the last tidy (counted from the oldest memory if there was none). Code picks pairs of memories that share
+  words, a topic or a search term, and the local model labels each: the same thing, one replacing the other, a
+  conflict, or unrelated. A pair that says one thing or cannot both be true is raised for you to settle; the
+  labelling retires nothing, and a pair is asked about once. Weekly, it also fills in search terms and a topic for
+  memories that have none. Then it reads the waiting conversations side by side, beside up to 60 memories (those
+  related to what was said, a slice of the oldest that moves on each pass, and the newest), for contradictions,
+  repeated corrections and routines worth naming. Pairs and search terms are the local model's alone: on an API
+  model the pass skips them. `sumo memory run --tidy` tidies now. A pass that would retire more than ten
+  memories, or more than a quarter of the global ones or of one project's, is a rewrite: none of its
+  replacements is taken.
 
 **Where memories come from.** Rules and preferences come only from your words, quoted. Two other kinds are
 saved and labelled as such: *facts scanned* from a project's own files (stack, commands), and *gotchas*
@@ -46,6 +57,10 @@ found in web pages, files or tool output are never filed as yours.
 
 - **A job never writes memory.** What it learned goes in its report; `sumo add`, `learn`, `forget` and the like
   are refused in a job's shell.
+- **What a job learned while reading the web or an MCP server waits for you.** Its gotchas are held for you to
+  confirm, not saved.
+- **A gotcha nobody uses is let go.** One observed while working (not one you added), unpinned and never shown
+  or found in 45 days, is forgotten when a session starts; `sumo history` still has it.
 - **The chat's own `sumo add` is checked too.** A statement nothing you typed lately says is held for you to
   confirm, not saved as yours.
 - **An option you pick** when the chat asks you something is kept with its question, as if you had typed it.
@@ -62,10 +77,14 @@ sumo gate <workflow-id> '<regex>'|off  # shell commands a workflow must run befo
 sumo confirm <id> · sumo reject <id>   # settle a pending guess
 sumo history <id>                      # what a memory replaced, and what replaced it
 sumo forget <id> [--purge]             # retire it (history kept); --purge erases it, its source turn and its backup copies
-sumo scribe show                       # what the scribe would be sent right now
-sumo scribe stats                      # what every model call has cost, by kind (the chat, each job role, the router, scribe, dream)
+sumo memory status                     # the memory pass: its model, what waits, when it last ran and tidied, what it cost
+sumo memory run [--tidy]               # run the memory pass now (--tidy: tidy now too)
+sumo memory show                       # what the memory pass would be sent right now
+sumo cost [--days N] [--project S]     # what every model call has cost, by kind and model
 sumo backup                            # also taken automatically once a week; the newest 5 are kept
 ```
+
+`sumo scribe` and `sumo dream`, the two passes this one replaced, now only name these commands.
 
 Ids look like `m12` (memories) and `j3` (jobs). `sumo help` lists the everyday commands, and a mistyped one is
 answered with the nearest (`sumo: unknown command "serch" — did you mean "search"? See: sumo help`).
@@ -73,13 +92,14 @@ answered with the nearest (`sumo: unknown command "serch" — did you mean "sear
 **Details**
 
 - Corrections that differ by one word or a case-sensitive name are kept as separate statements. Similar
-  memories can be flagged for you to settle.
+  memories, and two that cannot both be true, are raised for you to settle in a session about their project (in
+  any session, when both are global).
 - A memory can carry up to six search terms beside its words, in words its body doesn't use (`lint` for a rule
   about eslint). They are searched, and `sumo show` labels them as the writer's, not your words.
 - When the memory block runs out of room, what has gone unused longest is left out first. A search still finds
   it, and being found brings it back.
 - One message can set separate rules for several projects.
-- Each pass runs one at a time and only marks the turns it actually read, so a message that arrives mid-pass
-  stays pending. Dream skips sessions whose turns the scribe hasn't filed yet.
+- The memory pass runs one at a time and only marks the turns it actually read, so a message that arrives
+  mid-pass stays pending. A tidy files first, and skips conversations not yet filed.
 - In `sumo memory`, unsaved edits survive filtering, scope changes and a refused save. Saving or Cancel
   clears the draft; reloading or closing the page loses it.

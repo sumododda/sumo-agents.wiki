@@ -17,8 +17,7 @@ Run `sumo chat` and talk. Started inside a registered project, the chat works th
 | `/context` | How full the context is, and what the session has cost: tokens and dollars by model. |
 | `/export [path]` | Write the conversation to a Markdown file: the path given, or `~/.sumo-agents/exports/`. |
 | `/thinking on` · `off` | Show or hide the model's thinking under the working line. |
-| `/dream` | Tidy the memory now and report what changed. |
-| `/memory` | Open the memory in your browser. |
+| `/memory` | Open the memory in your browser. To tidy it now, ask: the model runs `sumo memory run --tidy` and says what it raised. |
 | `/mcp` | List MCP servers, their tools and what may run unasked. |
 | `/stop [job]` | Stop a background job (e.g. `/stop j43`). |
 | `! <command>` | Run a shell command yourself, including ones the agent is refused. The model sees its output. |
@@ -136,7 +135,7 @@ is measurable from tens of thousands of tokens. **A new task deserves a new sess
 - **Hand-off.** `/handoff` asks the model for a hand-off of the piece in hand: the task as given, decisions and
   why, what was tried, what is done and what is next, the files, commands and error text, what you said. A fresh
   session starts with it, and it rides in with your next message. If none can be written, the session goes on.
-- **Nothing is lost.** When a reply reports finished work on a project, the memory writer records where it
+- **Nothing is lost.** When a reply reports finished work on a project, the memory pass records where it
   stopped (a finished job records itself), and the next session's memory block brings back the latest three.
   Open jobs resume from their briefs. `/resume` restores a session whole for 30 days, for the price of one
   uncached turn.

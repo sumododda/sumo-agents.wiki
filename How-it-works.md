@@ -38,7 +38,7 @@ model stops calling tools. The chat's request carries
 | When | What runs | Context cost |
 |---|---|---|
 | Session starts | The memory block: global preferences, workflows, projects, where you left off, open jobs, things to confirm. Where room is short, what has gone unused longest is left out first; a search still finds it. | ≤ 800 tokens (`prime.budget`), once |
-| You send a message | Stored (up to 4,000 characters), secrets redacted. The first mention of a project adds its card after the cached prefix. | 0, or ≤ 200 once per project |
+| You send a message | Stored (up to 4,000 characters), secrets redacted. The first mention of a project adds its card after the cached prefix, its facts rescanned first if a file they come from changed or the scan is a week old. | 0, or ≤ 200 once per project |
 | Your message asks for a fix, feature or review | The matching [guide](https://github.com/sumododda/sumo-agents/wiki/Jobs#coding-guides) is added, once per session. | 0, or ~100–400 once per guide |
 | A command matches a guard | Refused before it runs, with the reason. | 0 |
 | A command prints more than 16k characters | A progress bar is shown as it was left, three or more of the same line as one line and a count, and a line over 2,000 characters by its start; then both ends are shown. The first and last 64K characters (redacted) are saved under `~/.sumo-agents/` (`jobs/<id>/output/`, or `logs/output/` for the chat), and the cut names the file so the model can read a range instead of re-running. Files older than a week are deleted on the next save. | 0 |
@@ -46,37 +46,38 @@ model stops calling tools. The chat's request carries
 | A shell command is gated by a taught workflow (e.g. `--gate 'gh(-axi)? pr create'`) | Held back once per session (unless its steps already came in with your message); the agent gets the workflow's steps, follows them, then runs it. | 0 until it fires |
 | The chat ends a turn after editing files, but no declared check ran since | It is told which files and which check, and continued once. Screen: `held: 2 files edited, npm test not run`. Only edits that landed in the project count, not one refused or not found. `git status` doesn't count as a check; a project with no declared check is cleared by any command. Edits made through the shell aren't seen; `guides.auto off` turns this off. | ~50–75 tokens + 1 request |
 | The agent asks you something (its `ask` tool, or a turn that ends on a question) | Memory is searched with the question's words. A close match is handed back once and the agent continues; otherwise the question reaches you. | 0 unless memory answers |
-| A turn ends | The scribe runs if a pending message reads like a standing rule, three turns are waiting, or it last ran 5+ minutes ago (or never). Session start and end also sweep pending turns. | 0 |
-| A session starts and three finished sessions are waiting | The dream pass starts in the background. | 0 |
-| Every API request (retries, failures and compactions included) | One ledger row: tokens in, cached, written, out, cost, the model that answered, the job or session, and why the cache was written again when it was. `sumo cost` and `sumo scribe stats` sum them. | 0 |
+| A turn ends | The memory pass runs in the background if a pending message reads like a standing rule, three turns are waiting, or it last ran 5+ minutes ago (or never). Session start and end also run it for pending turns. | 0 |
+| A memory pass runs, or a session starts, and three finished conversations are waiting or a week has passed since the last tidy | The pass tidies as well as files: pairs judged, search terms filled in weekly, the conversations read side by side (see [Projects and memory](https://github.com/sumododda/sumo-agents/wiki/Projects-and-memory#memory)). | 0 |
+| Every API request (retries, failures and compactions included) | One ledger row: tokens in, cached, written, out, cost, the model that answered, the job or session, and why the cache was written again when it was. `sumo cost` sums them, and `sumo memory status` the memory pass's own. | 0 |
 
 ## The local model
 
-One local model handles the bookkeeping: routing every job and every `auto` chat turn, writing memory (scribe and
-dream), and looking every 30 requests at whether a job is going round in circles. It is **Qwen3-4B at Q4_K_M**
+One local model handles the bookkeeping: routing every job and every `auto` chat turn, the memory pass (filing
+and tidying), and looking every 30 requests at whether a job is going round in circles. It is **Qwen3-4B at Q4_K_M**
 (2.5 GB), served by llama.cpp's `llama-server`.
 
 - **Router calls** use no thinking and answer in about a second.
-- **Memory passes** use thinking capped at 1,024 tokens and take 8–15 s.
+- **Memory pass calls** use thinking capped at 1,024 tokens; a filing call takes 8–15 s.
 - Every answer is held to a JSON schema by the server's grammar, then checked by code: a route against the
   models that are on, a memory against what you actually typed.
 
 **The server** starts on first use and stays running, detached, over `~/.sumo-agents/models/` with a 32k context.
 It sleeps after 10 idle minutes (< 0.5 GB resident), wakes in under a second, takes up to ~15 s on first load,
-and uses ~7 GB while answering. When the scribe is on the local model,
-`sumo scribe status` shows the server's pid, port and the model's load state. `sumo setup` stops it
+and uses ~7 GB while answering. When the memory pass is on the local model,
+`sumo memory status` shows the server's pid, port and the model's load state. `sumo setup` stops it
 so a new model file or binary takes effect. Logs go to `~/.sumo-agents/logs/llama-server.log`.
 
 ```sh
 sumo config model.repo <org>/<repo>   # another GGUF repository
 sumo config model.file <name>.gguf    # file within it, then run: sumo setup
-sumo config scribe.model haiku        # write memory with an API model that is on (or `off`); same for dream.model
+sumo config memory.model haiku        # run the memory pass on an API model that is on (or `off`)
 ```
 
 **Fallback.** If a local call fails (server down, input past 32k, answer cut off or unreadable) and a credential
 is set, the pass retries once on the cheapest API model that is on (Haiku unless you turned it off). Both calls
-are logged, the failed one noting the retry, in `~/.sumo-agents/logs/scribe.log`; `sumo scribe stats` totals
-runs per kind.
+are logged, the failed one noting the retry, in `~/.sumo-agents/logs/scribe.log`; `sumo memory status` totals
+the pass's runs, filing (`scribe`) and tidying (`dream`). Pairs and search terms never fall back: a tidy the
+local model could not answer is owed still.
 
 ### How it was chosen
 
@@ -103,7 +104,7 @@ scopes each to the right project, quotes what was typed as proof, and files no n
 - **Bigger models don't fit.** Qwen3.6-35B-A3B and Nemotron 3 Nano 30B are 22–25 GB, too much to keep
   resident on a working laptop.
 
-**Caveats:** probe bundles are ~750 tokens, while real scribe bundles are 4,800 (median) to 9,400 (p90) tokens
+**Caveats:** probe bundles are ~750 tokens, while real filing bundles are 4,800 (median) to 9,400 (p90) tokens
 and include assistant replies and related memories, so real accuracy may be lower. Every number is a single run
 on a set written by the author; the local models ran at temperature 0, Haiku at the API default.
 
@@ -111,7 +112,7 @@ on a set written by the author; the local models ran at temperature 0, Haiku at 
 
 | Item | Cost |
 |---|---|
-| Scribe or dream pass | $0, 8–15 s in the background, no credential. (Before the switch, 224 Haiku scribe calls cost $1.86 and 18 dream calls $0.17.) |
+| Memory pass | $0, 8–15 s a filing call in the background, no credential. (Before the switch to the local model, 224 Haiku filing calls cost $1.86 and 18 tidying calls $0.17.) |
 | Router | $0, ~1 s per job once loaded |
 | Local server | ~7 GB RAM while answering, < 0.5 GB asleep |
 | API models | Per token, by model; the price list is in [Install](https://github.com/sumododda/sumo-agents/wiki/Install#configuration) |
