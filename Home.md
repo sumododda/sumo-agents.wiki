@@ -14,3 +14,4 @@ gets you running; these pages hold the detail.
   what is enforced by code versus asked in a prompt
 - [How it works](How-it-works) — how a turn runs, the local model and how it was chosen, costs and `sumo cost`
 - [Development](Development) — running from a clone, the test suite and probes, the coding eval, repository layout, releases
+- [Quality bar](Quality-bar) — what done means, how each part is checked, and where it stands
