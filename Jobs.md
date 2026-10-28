@@ -86,7 +86,7 @@ second once loaded.
 ```
 created j27 [worker·sumo-agents·running] Session hygiene: context gauge …
 route: opus/high — router: a new feature across hooks and sessions with tests; policy: a first attempt runs at high effort at most (the router said opus/xhigh)
-run it: sumo job run 27   (append & to carry on without waiting for it) — inside the chat: delegate with job 27
+run it: sumo job run j27   (append & to carry on without waiting for it) — inside the chat: delegate with job j27
 ```
 
 - **Code holds the answer to a few rules,** and says so after the router's reason (`policy: …`). There are

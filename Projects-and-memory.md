@@ -85,7 +85,8 @@ sumo learn "<title>" --cue "<action>" [--gate '<regex>']   # teach a workflow (s
 sumo gate <workflow-id> '<regex>'|off  # shell commands a workflow must run before
 sumo confirm <id> · sumo reject <id>   # settle a pending guess
 sumo history <id>                      # what a memory replaced, and what replaced it
-sumo forget <id> [--purge]             # retire it (history kept); --purge erases it, its source turn and its backup copies
+sumo forget <id> [--purge]             # retire it (history kept); --purge erases it, its source turn and every copy —
+                                       # backups and set-aside databases — after you type its id (--yes in a script)
 sumo memory status                     # the memory pass: its model, what waits, when it last ran and tidied, what it cost
 sumo memory run [--tidy]               # run the memory pass now (--tidy: tidy now too)
 sumo memory show                       # what the memory pass would be sent right now
@@ -95,8 +96,9 @@ sumo backup                            # also taken automatically once a week; t
 
 `sumo scribe` and `sumo dream`, the two passes this one replaced, now only name these commands.
 
-Ids look like `m12` (memories) and `j3` (jobs). `sumo help` lists the everyday commands, and a mistyped one is
-answered with the nearest (`sumo: unknown command "serch" — did you mean "search"? See: sumo help`).
+Ids look like `m12` (memories) and `j3` (jobs). `sumo help` lists the everyday commands and `sumo help <command>`
+every option of one; a mistyped command or flag is answered with the nearest (`sumo: unknown command "serch" — did
+you mean "search"? See: sumo help`). `search`, `show`, `project list` and `job list` take `--json` for a script.
 
 **Details**
 

@@ -76,13 +76,16 @@ sumo backup restore    # put the newest copy of the database back, keeping the d
   newest copy on hand: the weekly backups in `~/.sumo-agents/backups/` and the copies made before an upgrade
   (`memory.db.pre-v<N>.bak`). `sumo backup restore` checks that copy, moves the damaged database aside as
   `memory.db.damaged-<time>` (nothing is deleted), and puts the copy in its place; `sumo backup restore <file>`
-  takes the one you name. Only you can: the model's shell is refused.
+  takes the one you name. Only you can: the model's shell is refused. Over a database that is fine, the restore
+  says how many memories each side holds and asks first — the one in place is kept as `memory.db.replaced-<time>`;
+  with no terminal it needs `--yes`.
 
 ## Uninstall
 
 `sumo setup` made three things: `~/.sumo-agents` (memory, the local model, logs, backups), a `sumo` link in a
-folder on your PATH, and — while the local model is in use — a llama-server. Export your memory first if you
-want to keep it (`sumo export --json > sumo-memory.json`), then:
+folder on your PATH, and — while the local model is in use — a llama-server. To keep your memory for a later
+install, copy a backup out first (`sumo backup`, then copy the file it names out of `~/.sumo-agents`); after
+reinstalling, `sumo backup restore <that file> --yes` puts it back. `sumo export --json` gives a readable copy. Then:
 
 ```sh
 pkill -f "$HOME/.sumo-agents/models"   # the local model's server, if one is running
@@ -105,7 +108,7 @@ agent's own shell can read them but not change them.
 | `chat.effort` | `medium` | Effort when `chat.model` is a fixed model. |
 | `chat.model` | `opus` | Model for `sumo chat`. `auto` lets the local router pick model and effort per turn. |
 | `chat.notify` | `on` | Bell + notification when a long turn ends in a background window. |
-| `chat.screen` | `full` | `still` keeps the working line still: no colours flowing through it. `plain` draws the chat for a screen reader: ASCII marks (`*` a call, `x` a failure), no frames or box drawing, nothing moving. |
+| `chat.screen` | `full` | `still` keeps the working line still: no colours flowing through it. `plain` draws the chat for a screen reader: words, not pictures (no logo, no name in blocks), ASCII marks (`*` a call, `x` a failure), no frame around the box or a question, and nothing that moves or ticks. |
 | `jobs.advisor` | `off` | `on` lets a job's model ask the next model up for advice from inside a request; told at the third asking, stopped at the sixth. |
 | `jobs.budget` | `10` | Dollars one job may spend before it is stopped, warned at 80%; `0` for no cap. |
 | `jobs.floor` | `haiku` | The smallest model a job may run on; the router is offered only the models from there up. `sonnet` keeps every job off Haiku. |

@@ -66,7 +66,8 @@ taken out of a paste, and the screen says how many.
 
 ### What the screen shows
 
-- **The header:** the route, the version (`sumo 0.4.0`) and the folder.
+- **The header:** the route, the version (`sumo 0.4.0`) and the folder the tools work in. Opened in a folder that is
+  not a project, that is scratch, and the header says so: `sumo project add .` there makes the folder a project.
 - **Your messages** at full weight with a bar down the side. Images appear as `[Image #1]`.
 - **Tool calls:** a command shows its first three lines, and while it runs, its last three lines of output and the
   elapsed time. When done: the first two and last three lines of output, without the command's colour codes;
@@ -79,11 +80,16 @@ taken out of a paste, and the screen says how many.
   Addresses are links.
 - **A working line** while the model is busy: the time, the output tokens so far, and the last three lines of its
   thinking summary below it (`/thinking off` hides them). A request being sent again counts down
-  (`retrying in 8s · attempt 2/6`). A checklist in the reply becomes a plan line under it
-  (`plan 2/5 · next: …`). It says so if the model goes quiet for 20 seconds with nothing running.
+  (`retrying in 8s · attempt 2/6`); the scroll says why once, and again only when the reason changes. A reply
+  that broke off mid-stream is dropped, as the model never had it, and the scroll says
+  `the reply broke off: … · asking again`. A checklist in the reply becomes a plan line under it
+  (`plan 2/5 · next: …`). It says so if the model goes quiet for 20 seconds with nothing running. In a narrow
+  window the token count gives way first, then the phrase is cut between words; `esc to interrupt` always stays.
   `chat.screen still` keeps the line still.
-- **A summary line** after any turn that made calls or took 10+ seconds: duration, calls, files edited, output
-  tokens, cost. If the turn took 10+ seconds and the window is in the background, it also rings a bell and sends
+- **A reply the model declines** is dropped from the screen, and an error says what to do: rephrase the request,
+  or `/model` to try another model.
+- **A summary line** after any turn that made calls or took 10+ seconds: duration (from a second up), calls, files
+  edited, output tokens, cost. If the turn took 10+ seconds and the window is in the background, it also rings a bell and sends
   a notification (OSC 9). So does a question waiting for your answer, and a background job's report.
   `chat.notify off` turns this off.
 - **The status line** under the box: model and effort, context size, session cost, and the project and branch.
@@ -98,24 +104,29 @@ old terminal output up rather than wiping it; resizing redraws from the top and 
 **Customize:** the working-line phrases come from `spinner.txt` (one per line, rotated every five seconds),
 and the lion shown in an empty chat from `logo.txt`.
 
-**Without colour or motion.** `chat.screen plain` draws the chat for a screen reader: ASCII marks (`*` a call, `x` a
-failure, `>` before your messages), no frames or box drawing, nothing moving. `NO_COLOR` set to anything turns
-colour off on the whole screen. Every setting is in [Install](https://github.com/sumododda/sumo-agents/wiki/Install#configuration).
+**Without colour or motion.** `chat.screen plain` draws the chat for a screen reader: words, not pictures (no logo,
+the name said rather than drawn in blocks), ASCII marks (`*` a call, `x` a failure, `>` before your messages), no
+frame around the box or a question, a table read as records (each row's fields one under the other), a code block
+opened with `code (js):` and closed with `end of code`, and nothing that moves or ticks — the working line and a
+running command show no clock. `NO_COLOR` set to anything turns colour off on the whole screen; the cursor in the box and the changed part
+of an edit stay in reverse video, which is not colour. Every setting is in [Install](https://github.com/sumododda/sumo-agents/wiki/Install#configuration).
 
 ### Questions
 
 One question stands at a time, above the box, with the keys that answer it named under it.
 
 - **The model's own question,** asked before it builds: its options are numbered. The arrows and Enter pick one,
-  `1`–`9` picks that one, or type an answer of your own. A pick is kept as your decision.
+  `1`–`9` picks that one, or type an answer of your own. A pick is kept as your decision, and the screen keeps it
+  under the question as `you chose …`.
 - **A call waiting for your word** stands in a yellow panel of its own, showing exactly what would run or change
   (a change as `-`/`+` lines), as plain text: a terminal code in the call is drawn as a visible mark (`␛`, `^X`),
   never acted on, so what would be written is what you see. A long line
   wraps rather than being cut, a long run of spaces shows as `⟨N spaces⟩`, and past the panel's cap it says how
-  many characters are not shown. Each kind takes only its own keys, and a key that answers nothing explains them:
+  many characters are not shown. Each kind takes only its own keys, and a key that answers nothing explains every
+  one of them, Esc's too, in the panel itself:
   - a command the sandbox blocked: `y` runs it once outside the sandbox, `n` no;
   - a change to a file outside the project: `y` once, `a` that file for the session, `d` its directory for the
-    session, `n` no;
+    session (named by its last folder, `d all of app/, session`: the file's whole path is just above), `n` no;
   - a change to a guarded file: `y` once, `n` no;
   - an MCP tool not on the allow list: `y` once, `a` always, `n` no.
 
