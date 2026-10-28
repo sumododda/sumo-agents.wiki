@@ -109,7 +109,8 @@ One question stands at a time, above the box, with the keys that answer it named
 - **The model's own question,** asked before it builds: its options are numbered. The arrows and Enter pick one,
   `1`–`9` picks that one, or type an answer of your own. A pick is kept as your decision.
 - **A call waiting for your word** stands in a yellow panel of its own, showing exactly what would run or change
-  (a change as `-`/`+` lines), as plain text: no colour or terminal code from the call itself is drawn. A long line
+  (a change as `-`/`+` lines), as plain text: a terminal code in the call is drawn as a visible mark (`␛`, `^X`),
+  never acted on, so what would be written is what you see. A long line
   wraps rather than being cut, a long run of spaces shows as `⟨N spaces⟩`, and past the panel's cap it says how
   many characters are not shown. Each kind takes only its own keys, and a key that answers nothing explains them:
   - a command the sandbox blocked: `y` runs it once outside the sandbox, `n` no;

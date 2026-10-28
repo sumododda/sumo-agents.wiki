@@ -56,8 +56,13 @@ Inside those, git's hooks and config (and the hooks folder `core.hooksPath` name
 - **A plain `sumo` command the model runs is run as sumo itself,** outside the sandbox: `sumo search …`,
   `sumo add …`, `sumo memory run`, `sumo job show 3`. Plain means words alone — no `$`, pipe, redirect, glob or
   `;`. There the CLI's own rules hold: settings, MCP servers and models are refused from the model's shell, and a
-  job's shell never writes memory. Anything else touching sumo's state stays in the sandbox, which refuses it.
-  Setup, hooks, starting or verifying a job are never run this way.
+  job's shell never writes memory. Anything else touching sumo's state stays in the sandbox, which refuses it, and
+  the refusal is put to you like any blocked write. Setup, hooks, starting or verifying a job are never run this
+  way. `sumo learn` with its steps in a quoted here-document (`<<'EOF'`) is, unless a line inside would end it early.
+- **A project is one folder of work:** `sumo project add` refuses `/`, your home or anything above it, and sumo's
+  own home, and a name or alias too short or too common to mean one project ("the", "it").
+- **A trap the model learned while reading the web or an MCP server is held, and only you confirm it** — on the
+  memory page or with `sumo confirm` in your own terminal; the model's `sumo confirm` is refused.
 - **A job's checks run in the job's sandbox even though sumo runs them:** sumo records the verdict from outside
   it, and hands each check the sandbox to run in.
 
