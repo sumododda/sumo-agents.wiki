@@ -115,7 +115,7 @@ agent's own shell can read them but not change them.
 | `chat.effort` | `medium` | Effort when `chat.model` is a fixed model. |
 | `chat.model` | `opus` | Model for `sumo chat`. `auto` lets the local router pick model and effort per turn. |
 | `chat.notify` | `on` | Bell + notification when a long turn ends in a background window. |
-| `chat.screen` | `full` | `still` keeps the working line still: no colours flowing through it. `plain` draws the chat for a screen reader: words, not pictures (no logo, no name in blocks), ASCII marks (`*` a call, `x` a failure), no frame around the box or a question, and nothing that moves or ticks. |
+| `chat.screen` | `full` | `still` keeps the working line still: no spinner turning on it. `plain` draws the chat for a screen reader: words, not pictures (no logo), ASCII marks (`x` a failure, `*` at work, `>` your prompt), no rule over the box or bar beside a question, and nothing that moves or ticks. |
 | `jobs.advisor` | `off` | `on` lets a job's model ask the next model up for advice from inside a request; told at the third asking, stopped at the sixth. |
 | `jobs.budget` | `10` | Dollars one job may spend before it is stopped, warned at 80%; `0` for no cap. |
 | `jobs.floor` | `haiku` | The smallest model a job may run on; the router is offered only the models from there up. `sonnet` keeps every job off Haiku. |

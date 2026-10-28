@@ -18,14 +18,15 @@ earlier scouts answered to much the same question.
 **In the chat, jobs run in the background.** The `delegate` call returns at once and you keep working.
 Several `delegate` calls in one reply run in parallel, four jobs at most at once.
 
-- Each running job has a row under the box: `⏺ j43 scout — Map the parser · 2m 10s · 14 tool calls · working`.
-  Above them is a row for the chat itself (`⏺ main · working`). Under the `Delegate(…)` call that started it,
+- Each running job has a row under the box, named by its id in the ledger's gutter:
+  `j43   scout — Map the parser · 2m 10s · 14 tool calls · working`. Above them is a row for the chat itself
+  (`main   working`). Under the `job` step that started it,
   a job is told in place: who took it, on what route, and where to follow it (`sumo job watch <id>`, or its
   Herdr tab).
 - **Down** steps onto a job, **Enter** opens its live record (each call, the top of its output, what it
   said). Then `@ message` talks to it, Ctrl-O shows the full record, and Esc closes it.
 - `@ …` messages the one running job; `@j<id> …` a specific one. The job reads it with its next request.
-- When a job reports, it is drawn as `Report(j43 …)`: how it ended (✓ done, ✗ failed, ■ stopped by you), its
+- When a job reports, it is drawn as a `report` step (`report   j43 scout · …`): how it ended (✓ done, ✗ failed, ■ stopped by you), its
   time, turns, calls, cost and route, then the top of what it said. The chat model picks the work back up on
   its own; after three such turns in a row, further reports wait for your next message. The report is marked
   as an automated event, never as your words, and a long one is cut to about 1,500 tokens for the model

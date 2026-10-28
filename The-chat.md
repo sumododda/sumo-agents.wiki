@@ -60,30 +60,59 @@ taken out of a paste, and the screen says how many.
 
 ### Sending while it works
 
-- A **message** sent mid-turn is read with the model's next request, in the same turn (shown as `next step:`,
-  or `when j<id> reports:` while the turn waits on a job).
-- A **command, `!` line or image** waits for the turn to end (shown as `queued:`).
+- A **message** sent mid-turn is read with the model's next request, in the same turn (shown over the box as
+  `next`, with `when j<id> reports ·` while the turn waits on a job).
+- A **command, `!` line or image** waits for the turn to end (shown as `queued`).
 - Stopping the turn puts everything queued back in the box.
 
 ### What the screen shows
 
-- **The header:** the route, the version (`sumo 0.4.0`) and the folder the tools work in. Opened in a folder that is
-  not a project, that is scratch, and the header says so: `sumo project add .` there makes the folder a project.
+The conversation is set as a **ledger**: every row is named in a narrow gutter on the left, in a word, and its words
+start in one column for every row. Beside the name is a column for the row's state: `✗` failed, `•` at work, `?`
+waiting on you, `›` picked, a spinner on the working line. Colour only repeats what the words say: the chat's own
+colour is the terminal's cyan (your theme picks the shade), yellow asks, red fails, green and red are what an edit
+added and took away, and everything secondary is faint.
+
+```
+  sumo   ~/code/shop-api                                  sonnet · low · 0.4.0
+
+   you   make the total use BigInt
+
+  read   2 files · cart.js, cart.test.js
+           2 lines
+  edit   src/cart.js:2 +1 −1
+           2 -   let sum = 0;
+           2 +   let sum = 0n;
+
+  sumo   Done: the total is a BigInt now.
+         3 calls · edited cart.js · ↓ 40 tokens · $0.01
+
+───────────────────────────────────────────────────────────────────────────────
+   you › 
+         sonnet · low · 4k context · $0.01   shop-api (main)    / commands · ? keys
+```
+
+- **The header:** one row — `sumo`, the folder the tools work in, the route and the version. Opened in a folder that
+  is not a project, that is scratch, and the header says so: `sumo project add .` there makes the folder a project.
   Until something is said, a faint line under it suggests what to try.
-- **Your messages** at full weight with a bar down the side. Images appear as `[Image #1]`.
+- **Your messages** are named `you` in the chat's colour, at full weight. Images appear as `[Image #1]`. The box you
+  type in is the same row, under a faint rule: `you ›`, where the message will stand once it is sent.
 - **Tool calls:** a command shows its first three lines, and while it runs, its last three lines of output and the
   elapsed time. When done: the first two and last three lines of output, without the command's colour codes;
   output that reads as a diff is drawn in green and red. A failed call is marked `✗`. A file in the project is named
   from it, in the call and in what came back; one outside by its whole path, spelled the same in the call and in the
-  question that asks about it. Reads in a row are one
-  line, by file name (a folder only when two names clash): `Read 3 files (a.js, b.js, +1)`. A new file shows its top. An edit shows as a numbered diff with a line
+  question that asks about it. Each step is named by what it does — `read`, `edit`, `write`, `run`, `search`,
+  `fetch`, `mcp`, `job`, `report`, `asked` — and steps one after another stand without a blank row between them.
+  Reads in a row are one line, by file name (a folder only when two names clash): `read   3 files · a.js, b.js, +1`.
+  A new file shows its top. An edit shows as a numbered diff with a line
   of context and a `+1 −1` count: each removed line stands over the line that replaced it, the changed part
   marked in reverse video.
 - **Replies** rendered as markdown: bold, italics, lists, task boxes, quotes, code blocks in their language's
   colours, and tables (one too wide for the window, with three columns or more, is shown a record per row).
   Addresses are links. The line still arriving never shows a half-made mark: an open code span is drawn as code
   already, a link by its words until its address has come.
-- **A working line** while the model is busy: the time, the output tokens so far, and the last three lines of its
+- **A working line** while the model is busy — `sumo`, a spinner, one of the phrases from `spinner.txt` — then, faint,
+  the time, the output tokens so far, and `esc to interrupt`; under it the last three lines of its
   thinking summary below it (`/thinking off` hides them). A request being sent again counts down
   (`retrying in 8s · attempt 2/6`); the scroll says why once, and again only when the reason changes. A reply
   that broke off mid-stream is dropped, as the model never had it, and the scroll says
@@ -92,7 +121,7 @@ taken out of a paste, and the screen says how many.
   window the token count gives way first, then the phrase is cut between words; `esc to interrupt` always stays.
   While a question waits for your answer the line steps aside, and the question alone says so.
   `chat.screen still` keeps the line still.
-- **Errors** are marked `✗` and go on under their own words; what the API said comes faint underneath. A failure the
+- **Errors** are named `error`, marked `✗`, and go on under their own words; what the API said comes faint underneath. A failure the
   API meets is said in words with what to do — a request it refused for a reason of its own (an image too big, a
   model it does not know) as `the API refused the request`, with its reason below.
 - **A reply the model declines** is dropped from the screen, and an error says what to do: rephrase the request,
@@ -114,9 +143,9 @@ old terminal output up rather than wiping it; resizing redraws from the top and 
 and the lion shown in an empty chat from `logo.txt` — whole, in the middle of the window, when the window has room
 for it; a window too short, or a menu that takes its rows, leaves it out rather than cutting it.
 
-**Without colour or motion.** `chat.screen plain` draws the chat for a screen reader: words, not pictures (no logo,
-the name said rather than drawn in blocks), ASCII marks (`*` a call, `x` a failure, `>` before your messages), no
-frame around the box or a question, a table read as records (each row's fields one under the other), a code block
+**Without colour or motion.** `chat.screen plain` draws the chat for a screen reader: the ledger's names are words
+already, so it reads them as they are; no logo, ASCII marks (`x` a failure, `*` at work, `>` your prompt and the pick),
+no rule over the box and no bar beside a question, a table read as records (each row's fields one under the other), a code block
 opened with `code (js):` and closed with `end of code`, and nothing that moves or ticks — the working line and a
 running command show no clock. `NO_COLOR` set to anything turns colour off on the whole screen; the cursor in the box and the changed part
 of an edit stay in reverse video, which is not colour. Every setting is in [Install](https://github.com/sumododda/sumo-agents/wiki/Install#configuration).
