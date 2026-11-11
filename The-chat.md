@@ -72,7 +72,7 @@ with what came back under `⎿`, your messages behind an orange bar, a rounded b
 in a yellow frame.
 
 ```
-█▀▀ █ █ █▀▄▀█ █▀█   sonnet · low  sumo 0.6.0
+█▀▀ █ █ █▀▄▀█ █▀█   sonnet · low  sumo 0.6.1
 ▄▄█ █▄█ █ ▀ █ █▄█   shop-api (main) · ~/code/shop-api
 
 ┃ the cart total is wrong when a coupon is applied — fix it and add a test
@@ -101,7 +101,7 @@ in a yellow frame.
   sonnet · low · 11k context · $0.06   shop-api (main)    / commands · ? keys
 ```
 
-- **The header:** the route and the version (`sumo 0.6.0`) beside the name, and under them the project the tools
+- **The header:** the route and the version (`sumo 0.6.1`) beside the name, and under them the project the tools
   work in with its branch, then the folder it is. Opened in a folder that is not a project, that is scratch, and the
   header says so: `sumo project add .` there makes the folder a project. Until something is said, a faint line under
   it suggests what to try, and the box says `Ask anything`; the keys are in the row under the box.
