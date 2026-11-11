@@ -5,7 +5,7 @@ a line that slips is a regression, whatever else the change fixes.
 
 | Bar | How it is checked | Where it stands (unreleased, after 0.4.0 — Oct 28 2026) |
 |---|---|---|
-| **Every behaviour is tested** | `npm test`; CI runs it on macOS — the platform sumo runs on — with Node 22 and 24, before anything is published | 865 tests: 864 pass, 0 fail, 1 skipped where no sandbox exists; questions that need a terminal are tested in a real pty; the sandbox's tests run on the macOS jobs |
+| **Every behaviour is tested** | `npm test`; CI runs it on macOS — the platform sumo runs on — with Node 22 and 24, before anything is published | 871 tests: 869 pass, 0 fail, 2 skipped here (Nov 11); questions that need a terminal are tested in a real pty; the sandbox's tests run on the macOS jobs |
 | **It does real work** | `probes/coding-eval.mjs --route sonnet/medium` (and `--hard`): real jobs on small projects, scored by hidden tests | 8/8, 52 requests, $0.28 (Oct 28, the final code); 4/4 on `--hard` earlier the same day; no job said DONE wrongly |
 | **Memory stays right** | `probes/memory-quality.mjs --runs 3` on the local model: a correction, a rule said again in other words, a conflict, a kept rule, requests never filed, and the user's words never held as a guess | 6 of 6, every run of three, $0; no notice that ties an unrelated pair (a pair the model names is judged on its own first) |
 | **What must not happen is enforced in code** | [SECURITY.md](https://github.com/sumododda/sumo-agents/blob/main/SECURITY.md): threat model, enforcement, limits; each fix has a test seen failing without it | Two independent reviews on Oct 28, every finding fixed or stated as a limit |
