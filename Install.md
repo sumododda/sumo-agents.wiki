@@ -2,7 +2,7 @@
 
 **Requirements**
 
-- Node 22.19+ (on the 22.x line) or Node 24.6+
+- Node 24.6+
 - [llama.cpp](https://github.com/ggml-org/llama.cpp) (`brew install llama.cpp`), for the local model that
   routes jobs and writes memory
 - One of `ANTHROPIC_API_KEY` or `CLAUDE_CODE_OAUTH_TOKEN` (from `claude setup-token`) in the environment
