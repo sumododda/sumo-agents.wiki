@@ -22,6 +22,11 @@ Several `delegate` calls in one reply run in parallel, four jobs at most at once
   Above them is a row for the chat itself (`⏺ main · working`). Under the `Delegate(…)` call that started it,
   a job is told in place: who took it, on what route, and where to follow it (`sumo job watch <id>`, or its
   Herdr tab).
+- Inside Herdr, each job also gets a tab of its own, named after it, where `sumo job watch` shows its work and
+  tells Herdr it is working. The tab closes when the job's run ends, however it ended: done, failed, stopped, or
+  the chat closed. If the chat crashes, the tab closes itself a few seconds later. A tab whose watcher never
+  started is closed and the chat says so. What the tab showed stays in the job's record (Enter on the job, or
+  `sumo job watch <id>`).
 - **Down** steps onto a job, **Enter** opens its live record (each call, the top of its output, what it
   said). Then `@ message` talks to it, Ctrl-O shows the full record, and Esc closes it.
 - `@ …` messages the one running job; `@j<id> …` a specific one. The job reads it with its next request.
