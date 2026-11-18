@@ -12,7 +12,7 @@ Run `sumo chat` and talk. Started inside a registered project, the chat works th
 | `/new`, `/clear` | Start a fresh session. The old one scrolls up; it is not wiped. Refused while a background job is at work. |
 | `/handoff` | The model writes a hand-off of this session, and a fresh one starts from it (see [below](#context-and-sessions)). |
 | `/resume [id]` | Without an id, list saved sessions (newest first, heavy ones marked) and say how to open one. With one, reopen it and redraw its last five turns; that is refused while a background job is at work. |
-| `/undo` | Put back the files the editor changed in the last turn that changed any; again for the turn before. Changes made through the shell are not tracked. |
+| `/undo` | Put back the files the editor changed in the last turn that changed any; again for the turn before. Every file is checked against what the editor last wrote first: one changed since (by you, or the shell) keeps the whole turn and is named. An undo cut off halfway goes on from there. Changes made through the shell are not tracked. |
 | `/copy` · `/copy code` · `/copy 2` | Copy the last reply, or its last code block, to the clipboard exactly as written. A number goes further back. |
 | `/context` | How full the context is, and what the session has cost: tokens and dollars by model. |
 | `/export [path]` | Write the conversation to a Markdown file: the path given, or `~/.sumo-agents/exports/`. |

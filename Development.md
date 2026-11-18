@@ -56,6 +56,26 @@ The eval is itself tested (`test/coding-eval.test.mjs`, `test/coding-eval-hard.t
 the tasks through the real job machinery, and the score must tell a correct agent (passes every task) from a
 sloppy one (the lazy fix, the idle DONE, the edited test, the report with an extra name).
 
+### Against other harnesses
+
+`probes/paired-eval.mjs` runs the same tasks through native sumo, Claude Code (`claude --print`) and
+sumo-harness, so a number is sumo against something, not only against itself. Each run gets its own copy of the
+same seeded commit, the same brief and the same hidden scoring after it exits. The order rotates between
+repetitions. `--route` pins the model and effort, and `--budget-usd` is the total, split evenly between runs:
+native sumo holds its share by counting tokens before each request, Claude Code by `--max-budget-usd`.
+sumo-harness has no spend limit of its own, so it runs only with `--external-cap`, which says you enforce one.
+
+```sh
+node probes/paired-eval.mjs --list
+node probes/paired-eval.mjs --route sonnet/medium --budget-usd 2 --dry-run      # the plan, nothing paid
+node probes/paired-eval.mjs --route sonnet/medium --budget-usd 4 --task cart-quantity,who-calls --runs 2 --json paired.json
+node probes/paired-eval.mjs --route sonnet/medium --budget-usd 3 --harnesses native,claude-code,sumo-harness --sibling-bin ~/sumo-harness/bin/sumo.js --external-cap
+```
+
+It prints a row per run and, per harness, verified DONE, false DONE, seconds and dollars per verified task
+(none when a harness reports no cost). The runner is tested offline with stand-in CLIs
+(`test/paired-eval.test.mjs`, `test/harness-adapters.test.mjs`, `test/eval-budget.test.mjs`).
+
 The chat screen is tested as you see it: `test/fixtures/fake-tty.mjs` is a terminal that isn't there. Tests run
 the real screen in it at a given width, type keys into it and read what it shows.
 

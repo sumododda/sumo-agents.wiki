@@ -53,7 +53,10 @@ one with `delegate` and its id, or `sumo job run <id>`.
 worktree of its own in its job folder, with the project's installed dependencies (`node_modules`, `.venv`)
 linked in read-only. Done, its change is brought back to the project, but not while another worker is at
 work there: then it is kept as a patch, with the command that applies it. Failed, the tree goes and its change
-is kept in the job folder (`changes.diff`). Outside git, the chat runs one worker per project at a time and
+is kept in the job folder: `changes.diff` to read, and `change.patch` whole, binary files included, for
+`git apply`. If either can't be written, the tree stays. A linked dependency that loads the project's own source
+(a workspace package, an editable Python install) would test the project's code, not the worker's: baseline and
+verify name it and judge nothing until it is installed in the worktree. Outside git, the chat runs one worker per project at a time and
 `sumo job new` warns when another is running there.
 
 **Several attempts.** `--attempts 2|3` (the `attempts` field of `delegate`) runs a worker task two or three
@@ -62,6 +65,7 @@ verified DONE is brought back; of several, Sonnet picks the one that does all th
 that wasn't asked (the smallest change if no pick comes back). It costs that many runs.
 
 **Limits.** A job's run stops at `jobs.budget` dollars ($10) or `jobs.minutes` minutes (60); `0` means none.
+The time limit cuts off a request still in flight, and no tool starts after it.
 At 80% it is told once to close with `finish`. A run has 150 requests at most and is told three before the end.
 
 **Job tools run as separate `sumo` processes**, so a worker's checks never stall the chat or other jobs. A job
@@ -214,17 +218,20 @@ against the job.
 | A declared check was removed or its definition changed | **Blocks DONE** (`--tests-may-change` allows definition changes, not removals) |
 | Files changed while checks ran | **Blocks DONE**; verify again once files settle |
 | A secret was added (`ghp_…`, `sk-…`, `AKIA…`, PEM block, JWT) or a secret file (`.env`, `*.pem`, `id_rsa`) is in the change | **Blocks DONE** |
-| A check was already failing at baseline and still is | Allowed; both outputs kept |
+| A check was already failing at baseline and a test fails now that did not fail then | **Blocks DONE** |
+| A check was already failing at baseline and still is, with the same tests failing | Allowed; both outputs kept |
+| A check was already failing at baseline and its failing tests can't be named from the output | **Unverified**: stays open, both outputs kept, until you `--accept` |
+| The project declares no check command | **Unverified**: stays open until you `--accept` |
 | A check fails, then passes when run once more, or was flaky at baseline | Allowed; printed as flaky for a human to judge |
 | `look at:` added `eslint-disable`, `@ts-ignore`, `# noqa`, `it.skip` / `test.only`, `t.Skip(` … | Allowed; printed for a human to judge |
 | `look at:` a checker's settings file changed (`tsconfig*.json`, eslint, jest/vitest config, `pytest.ini`, `ruff.toml`, …) | Allowed; printed for a human to judge |
 | `look at:` added `password=`, `token=`, or a long random string | Allowed; printed for a human to judge |
-| `note:` not a git repo, or no check commands | Stated, never guessed |
+| `note:` not a git repo | Stated, never guessed |
 
 **Escape hatches.** A refused worker is told how to proceed: fix it, finish as `FAILED`, or `sumo job ask`. When
-the checks can't run on this machine, you (never the job itself) can take the work with
-`sumo job finish <id> --status DONE --accept "<why>"`: it is marked `DONE (UNVERIFIED …)`.
-So a worker's plain `STATUS: DONE` means every declared check agreed (a project with none says so in a `note:`).
+the checks can't run on this machine, or there are none, you (never the job itself) can take the work with
+`sumo job finish <id> --status DONE --accept "<why>"`: it is marked `DONE (UNVERIFIED …)`, and is never the
+attempt picked from several. So a worker's plain `STATUS: DONE` means a declared check ran and agreed.
 Only worker jobs are verified; a scout's or reviewer's `DONE` is not.
 
 - In a git project, a baseline requested after the first edit is refused (it would hide the job's own
