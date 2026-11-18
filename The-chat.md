@@ -121,6 +121,10 @@ in a yellow frame.
   (`guide: fix`) is in the pager, not under your words.
 - **Replies** rendered as markdown: bold, italics, lists, task boxes, quotes, code blocks in their language's
   colours, and tables (one too wide for the window, with three columns or more, is shown a record per row).
+  A code block is drawn from the first column with nothing around it, and a long line of code is left whole
+  for your terminal to wrap. Select it and copy, and you get the code as written: no indent, no line broken
+  in two. Commands to run and drafts to send come in code blocks for this reason. Prose is wrapped by sumo
+  under the reply's mark, so `/copy` is the way to take a whole reply as written.
   Addresses are links. The line still arriving never shows a half-made mark: an open code span is drawn as code
   already, a link by its words until its address has come.
 - **A working line** while the model is busy: the time, the output tokens so far, and the last three lines of its
