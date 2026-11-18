@@ -36,8 +36,8 @@ model stops calling tools. The chat's request carries
 
 | When | What runs | Context cost |
 |---|---|---|
-| Session starts | The memory block: global preferences, workflows, projects, where you left off, open jobs, things to confirm. Where room is short, what has gone unused longest is left out first; a search still finds it. | ≤ 800 tokens, once |
-| You send a message | Stored (up to 4,000 characters), secrets redacted. The first mention of a project adds its card after the cached prefix, its facts rescanned first if a file they come from changed or the scan is a week old. | 0, or ≤ 200 once per project |
+| Session starts | The memory block: global preferences, workflows, projects, where you left off in the last 14 days, open jobs, things to confirm, and a warning when memory is failing or Claude Code is not being heard. Where room is short, what has gone unused longest is left out first; a search still finds it. | ≤ 800 tokens, once |
+| You send a message | Kept whole in the journal (up to 64,000 characters), secrets redacted; if it cannot be written it waits in a spool and is replayed by the next event. The first mention of a project adds its card after the cached prefix, its facts rescanned first if a file they come from changed or the scan is a week old. | 0, or ≤ 200 once per project |
 | Your message asks for a fix, feature or review | The matching [guide](https://github.com/sumododda/sumo-agents/wiki/Jobs#coding-guides) is added, once per session. | 0, or ~100–400 once per guide |
 | A command matches a guard | Refused before it runs, with the reason. | 0 |
 | A command prints more than 16k characters | A progress bar is shown as it was left, three or more of the same line as one line and a count, and a line over 2,000 characters by its start; then both ends are shown. The first and last 64K characters (redacted) are saved under `~/.sumo-agents/` (`jobs/<id>/output/`, or `logs/output/` for the chat), and the cut names the file so the model can read a range instead of re-running. Files older than a week are deleted on the next save. | 0 |
@@ -45,8 +45,9 @@ model stops calling tools. The chat's request carries
 | A shell command is gated by a taught workflow (e.g. `--gate 'gh(-axi)? pr create'`) | Held back once per session (unless its steps already came in with your message); the agent gets the workflow's steps, follows them, then runs it. | 0 until it fires |
 | The chat ends a turn after editing files, but no declared check ran since | It is told which files and which check, and continued once. Screen: `2 files edited, npm test not run since · the model is asked to run it`. Only edits that landed in the project count, not one refused or not found. `git status` doesn't count as a check; a project with no declared check is cleared by any command. Edits made through the shell aren't seen. | ~50–75 tokens + 1 request |
 | The agent asks you something (its `ask` tool, or a turn that ends on a question) | Memory is searched with the question's words. A close match is handed back once and the agent continues; otherwise the question reaches you. | 0 unless memory answers |
-| A turn ends | The memory pass runs in the background if a pending message reads like a standing rule, three turns are waiting, or it last ran 5+ minutes ago (or never). Session start and end also run it for pending turns. | 0 |
-| A memory pass runs, or a session starts, and three finished conversations are waiting or a week has passed since the last tidy | The pass tidies as well as files: pairs judged, search terms filled in weekly, the conversations read side by side (see [Projects and memory](https://github.com/sumododda/sumo-agents/wiki/Projects-and-memory#memory)). | 0 |
+| A turn ends | The final answer is kept whole in the journal, beside what you said. No memory pass starts. | 0 |
+| A session starts or ends, and a conversation has finished (ended, or silent 30 minutes) | The memory pass runs in the background: it reads each finished conversation once and files what you stated, in your words. A job being created reads the conversation still going on. | 0 |
+| A session starts and a week has passed since the last tidy | The pass tidies as well: search terms filled in, rules checked for being said twice, pairs judged and raised for you (see [Projects and memory](https://github.com/sumododda/sumo-agents/wiki/Projects-and-memory#memory)). | 0 |
 | Every API request (retries, failures and compactions included) | One ledger row: tokens in, cached, written, out, cost, the model that answered, the job or session, and why the cache was written again when it was. `sumo cost` sums them, and `sumo memory status` the memory pass's own. | 0 |
 
 ## The local model
@@ -66,16 +67,16 @@ and uses ~7 GB while answering. When the memory pass is on the local model,
 `sumo memory status` shows the server's pid, port and the model's load state. `sumo setup` stops it
 so a new model file or binary takes effect. Logs go to `~/.sumo-agents/logs/llama-server.log`.
 
-```sh
-sumo config model.url https://huggingface.co/<org>/<repo>/resolve/main/<name>.gguf   # another GGUF file, then run: sumo setup
-sumo config memory.model haiku        # run the memory pass on an API model that is on (or `off`)
-```
+On the settings page (`/config` in a chat, `sumo config` at a terminal), **Memory › Local model** takes another GGUF
+file's address and downloads it as it is set, and **Memory › Filed by** runs the memory pass on an API model that is
+on, or turns it `off`.
 
 **Fallback.** If a local call fails (server down, input past 32k, answer cut off or unreadable) and a credential
-is set, the pass retries once on the cheapest API model that is on (Haiku unless you turned it off). Both calls
-are logged, the failed one noting the retry, in `~/.sumo-agents/logs/scribe.log`; `sumo memory status` totals
-the pass's runs, filing (`scribe`) and tidying (`dream`). Pairs and search terms never fall back: a tidy the
-local model could not answer is owed still.
+is set, the filing call is retried once on the cheapest API model that is on (Haiku unless you turned it off) — at
+most twice in a pass a session started by itself. `sumo memory status` and the session's block say the fallback was
+used, until a pass reads a conversation on the local model again; the status also totals the pass's runs, filing
+and tidying. Three failed passes in a row pause filing. The tidy never falls back: one the local model could not
+answer is owed still. With no model at all, the journal and `sumo search` keep working.
 
 ### How it was chosen
 

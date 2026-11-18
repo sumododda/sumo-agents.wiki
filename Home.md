@@ -5,7 +5,7 @@ gets you running; these pages hold the detail.
   configuration key, the API models and their prices
 - [The chat](The-chat) — commands, keys, sending while it works, what the screen shows, questions, context and
   sessions
-- [Projects and memory](Projects-and-memory) — project cards and scratch; how memory is written, checked and managed
+- [Projects and memory](Projects-and-memory) — project cards and scratch; the journal, how memory is filed from it, searched, checked and rebuilt
 - [Jobs](Jobs) — delegation, the roles, worktrees and limits, routing, coding guides, how a worker's DONE is
   verified, reviews
 - [Web search and MCP](Web-search-and-MCP) — the API's search and fetch tools, and connecting MCP servers,

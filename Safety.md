@@ -35,8 +35,10 @@ Checked in plain code before anything runs. No memory or model is consulted.
   log, and is stopped when the chat or job that started it ends.
 - **Recognized secrets in output are redacted.**
 - **The model's shell can't change what you control.** Every command it runs carries a marker, under which
-  `sumo` refuses changing the MCP allow list, the models and the configuration (`! sumo …` does it yourself).
-  Under a job's marker, every memory write is refused too.
+  `sumo` refuses changing the MCP allow list, the models and the configuration (`! sumo …` does it yourself),
+  and what cannot be taken back in memory: `sumo forget --purge`, `sumo memory rebuild` (it may run `--dry-run`),
+  `sumo memory check --fix`, `sumo memory eval` and the memory page. Under a job's marker, every memory write is
+  refused too.
 
 ### The sandbox
 
@@ -46,7 +48,8 @@ On macOS the agent's shell, and the project's checks a job runs, run in a Seatbe
 - the project, and the git directory it commits to;
 - the temporary folders;
 - Sumo's home (`~/.sumo-agents`) — its scratch, job folders and logs, but never sumo's own state: the memory
-  database, `mcp.json` (even before it exists), `bin`, `models` and `eval.env` stay read-only to the shell;
+  database, `mcp.json` (even before it exists), `bin`, `models`, `eval.env` and the `spool` (its lines are
+  replayed into the journal as what you said) stay read-only to the shell;
 - the tool caches that exist (`~/.npm`, `~/Library/Caches`, `~/.cache`, `~/.cargo/registry`, `~/.gradle/caches`, …);
 - anything you opened for the session at the [editor's question](#outside-the-project).
 
@@ -62,17 +65,19 @@ Inside those, git's hooks and config (and the hooks folder `core.hooksPath` name
 - **A project is one folder of work:** `sumo project add` refuses `/`, your home or anything above it, and sumo's
   own home, and a name or alias too short or too common to mean one project ("the", "it").
 - **A trap the model learned while reading the web or an MCP server is held, and only you confirm it** — on the
-  memory page or with `sumo confirm` in your own terminal; the model's `sumo confirm` is refused.
+  memory page or with `sumo confirm` in your own terminal; the model's `sumo confirm` is refused. What the model
+  saves with `sumo add` that you never typed is held too; its `sumo confirm` of that works only once you have
+  since said yes, or the thing itself.
 - **A job's checks run in the job's sandbox even though sumo runs them:** sumo records the verdict from outside
   it, and hands each check the sandbox to run in.
 
 - **A write it blocks is put to you:** `Run this once outside the sandbox?`, with the command. `y` runs that one
   command again without the sandbox; `n` or `r` refuses. It is never "always": the sandbox stays on. With nobody
   to ask, the model is told to report the command so you can run it.
-- `sumo config shell.network off` keeps the sandboxed shell to this machine: loopback (a dev server, a test's
-  own) and local sockets stay open.
-- `sumo config shell.sandbox off` turns it off. Both are read when a chat or `sumo job run` starts; an open chat
-  keeps what it read, for the jobs it starts too.
+- **Shell › Network** off, on the settings page (`/config`), keeps the sandboxed shell to this machine: loopback
+  (a dev server, a test's own) and local sockets stay open.
+- **Shell › Sandbox** off turns it off, after asking. Both are read when a chat or `sumo job run` starts; an open
+  chat keeps what it read, for the jobs it starts too.
 - Off macOS there is no sandbox yet: the first command's result says so, and the shell writes wherever you can.
   `sumo doctor` checks for `/usr/bin/sandbox-exec`.
 
@@ -114,8 +119,8 @@ runs, your editor, a program that trusts a key. Changing one changes what runs n
 - In your home only: `.gitconfig` and `.config/git` (git runs what they name), `Library/LaunchAgents` (run at
   login), `.local/bin` and `bin`, `.vimrc`, `.config/nvim`, `.config/fish`, `.tmux.conf`
 - Any folder on your `PATH`: a program put there runs whenever its name is typed
-- Any repository's `.git` folder, and Sumo's own files: the memory database, `mcp.json` (the MCP allow list),
-  `bin`, `models`, `eval.env`
+- Any repository's `.git` folder, and Sumo's own files: the memory database (settings and MCP servers too), `mcp.json`,
+  `bin`, `models`, `eval.env`, `spool`
 
 The named ones count only directly under the project or your home: a `.vscode` deep in a package is the
 package's. Names match in any case (on a Mac's disk `.ENVRC` is `.envrc`).
@@ -142,8 +147,9 @@ request in a prompt.
 | On macOS, the shell's writes held to the project, temp, Sumo's home and tool caches; git's hooks and config and guarded files read-only | |
 | The editor's changes outside the project and to guarded files asked first; secret files never shown | |
 | Anthropic credentials withheld from the agent's commands; env dumps refused; secrets redacted | |
-| The model's shell refused the MCP allow list, the models and the configuration; a job refused every memory write | |
+| The model's shell refused the MCP allow list, the models, the configuration, and erasing, rebuilding or mending memory; a job refused every memory write | |
 | What a job learned while it read the web or an MCP server held for you to confirm | |
+| A memory of your words only when the quoted words are found in the turn it names; nothing kept as a guess | |
 | A key or token in a worker's change blocks `DONE` | |
 | A job's model and effort set on the request from its route | |
 | A job stopped at its budget and time limit (`jobs.budget`, `jobs.minutes`) | |

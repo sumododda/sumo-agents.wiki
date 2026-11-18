@@ -18,12 +18,11 @@ sumo chat                   # start talking
 
 To work on Sumo itself, run it from a clone instead (see [Development](https://github.com/sumododda/sumo-agents/wiki/Development)).
 
-The first `sumo setup` asks one question: where to download the local model from. Press Enter for the default
-(Hugging Face), or give another source's base URL, or the whole address of a `.gguf` file; it is kept as
-`model.url`. The 2.5 GB model file goes to `~/.sumo-agents/models/` and is skipped if already there.
+`sumo setup` asks nothing. It downloads the local model, 2.5 GB, from Hugging Face to `~/.sumo-agents/models/`,
+and skips it if already there. To fetch it from somewhere else, such as a mirror or an Artifactory remote, set
+**Memory › Local model** on the settings page (`sumo config`): it is downloaded as it is set.
 
 ```sh
-sumo setup --model-source <url>   # non-interactive
 sumo setup --no-model             # skip the download
 sumo setup --bin-dir <dir>        # where to link `sumo` (or --no-link to skip linking)
 ```
@@ -59,10 +58,12 @@ sumo backup restore    # put the newest copy of the database back, keeping the d
 ```
 
 - **`sumo doctor`** checks Node, the database and its schema version, which models are on, that the home's
-  files are yours alone, the shell sandbox (`/usr/bin/sandbox-exec`), git, that `mcp.json` reads, the launcher,
-  the local model and llama-server. One line says how memory is doing: when you were last heard, the last
-  memory pass and whether it failed, guesses waiting, and project scans over a week old (a warning past a month,
-  or when the last pass failed). With a credential it also counts each role's fixed prompt. A crash in the last
+  files are yours alone, the shell sandbox (`/usr/bin/sandbox-exec`), git, that an old `mcp.json` moved into the database, the launcher,
+  the local model and llama-server. One line says how memory is doing: when you were last heard and from where,
+  when it last filed, whether filing is paused, and project scans over a week old (a warning past a month). It
+  fails when sumo commands are run from Claude Code and no turn arrives from it (`sumo help hooks` prints the
+  lines to add), or when finished conversations have waited two days unread. Then the checks of `sumo memory
+  check`: the search indexes, the newest turn found by search, the spool, the backup, passes left unfinished. With a credential it also counts each role's fixed prompt. A crash in the last
   week is shown with its file.
 - **`--report`** prints the version and runtime, doctor's lines, the settings, the MCP servers by name only,
   the last crash and the last 50 lines of each log — except the memory pass's and the hooks' logs, which hold
@@ -101,31 +102,35 @@ npm uninstall -g sumo-agents
 rm -rf ~/.sumo-agents
 ```
 
-Sumo writes nothing else: no shell profile, no other tool's settings. If you added `sumo hook` to a harness's
-hook configuration yourself, remove those lines there. llama.cpp stays: `brew uninstall llama.cpp` if you want.
+Sumo writes nothing else: no shell profile, no other tool's settings. If you added the `sumo hook` lines to
+Claude Code's settings yourself (`sumo help hooks` prints them), remove them there. llama.cpp stays: `brew uninstall llama.cpp` if you want.
 
 ## Configuration
 
-Set with `sumo config <key> <value>`; `sumo config <key>` shows one, `sumo config` alone lists them. The
-agent's own shell can read them but not change them.
+Every setting is on one page: `/config` in a chat, or `sumo config` at a terminal. ↑↓ move, ←→ change a choice or
+step a number, Enter types a value, ⌫ puts the default back, Esc closes the page and says what changed. Each change is
+saved as it is made, through the same checks as always; a value they refuse is shown in red and not stored. Turning
+the sandbox off asks first. There is no config file: the settings live in Sumo's database. Piped, with a key
+(`sumo config jobs.review`) or with `--json`, `sumo config` prints them. The page needs a person at a terminal,
+so the agent's own shell can read the settings but never change them.
 
-| Key | Default | What it does |
+| Setting | Default | What it does |
 |---|---|---|
-| `chat.budget` | `5` | Dollars a chat session costs before the screen says so, once; `0` never. |
-| `chat.effort` | `medium` | Effort when `chat.model` is a fixed model. |
-| `chat.model` | `opus` | Model for `sumo chat`. `auto` lets the local router pick model and effort per turn. |
-| `chat.notify` | `on` | Bell + notification when a long turn ends in a background window. |
-| `chat.screen` | `full` | `still` keeps the working line still: no colours flowing through it. `plain` draws the chat for a screen reader: words, not pictures (no logo, no name in blocks), ASCII marks (`*` a call, `x` a failure), no frame around the box or a question, and nothing that moves or ticks. |
-| `jobs.advisor` | `off` | `on` lets a job's model ask the next model up for advice from inside a request; told at the third asking, stopped at the sixth. |
-| `jobs.budget` | `10` | Dollars one job may spend before it is stopped, warned at 80%; `0` for no cap. |
-| `jobs.floor` | `haiku` | The smallest model a job may run on; the router is offered only the models from there up. `sonnet` keeps every job off Haiku. |
-| `jobs.minutes` | `60` | Minutes one job may run before it is stopped, warned at 80%; `0` for no limit. |
-| `jobs.review` | `risky` | Which verified work gets a reviewer without asking: `risky` (what the router called risky), `all` or `off`. |
-| `memory.model` | `local` | What the memory pass runs on: `local`, `off` (the chat model saves directly), or any API model that is on. The tidy's pairs and search terms run only on `local`. An upgrade carries `scribe.model` over; a `dream.model` set alone is not taken, so filing stays local. |
-| `model.url` | `https://huggingface.co/Qwen/Qwen3-4B-GGUF/resolve/main/Qwen3-4B-Q4_K_M.gguf` | The local model's download address: a `.gguf` file over https (plain http only on this machine). A token in it (`https://user:token@host/…`) is sent as a header and never shown. The file keeps its name under `models/`. Run `sumo setup` after changing it; `sumo setup --model-source <base>` puts a mirror in front of the same file. |
-| `projects.home` | `~` | Where new projects are created. |
-| `shell.network` | `on` | `off` keeps the sandboxed shell to this machine: loopback and local sockets only. |
-| `shell.sandbox` | `on` | The agent's shell in the macOS sandbox ([Safety](https://github.com/sumododda/sumo-agents/wiki/Safety)). Read when a chat or job starts. |
+| Chat › Spend notice (`chat.budget`) | `5` | Dollars a chat session costs before the screen says so, once; `0` never. |
+| Chat › Effort (`chat.effort`) | `medium` | Effort when `chat.model` is a fixed model. |
+| Chat › Model (`chat.model`) | `opus` | Model for `sumo chat`. `auto` lets the local router pick model and effort per turn. |
+| Chat › Notify (`chat.notify`) | `on` | Bell + notification when a long turn ends in a background window. |
+| Chat › Screen (`chat.screen`) | `full` | `still` keeps the working line still: no colours flowing through it. `plain` draws the chat for a screen reader: words, not pictures (no logo, no name in blocks), ASCII marks (`*` a call, `x` a failure), no frame around the box or a question, and nothing that moves or ticks. |
+| Jobs › Advisor (`jobs.advisor`) | `off` | `on` lets a job's model ask the next model up for advice from inside a request; told at the third asking, stopped at the sixth. |
+| Jobs › Budget (`jobs.budget`) | `10` | Dollars one job may spend before it is stopped, warned at 80%; `0` for no cap. |
+| Jobs › Smallest model (`jobs.floor`) | `haiku` | The smallest model a job may run on; the router is offered only the models from there up. `sonnet` keeps every job off Haiku. |
+| Jobs › Time limit (`jobs.minutes`) | `60` | Minutes one job may run before it is stopped, warned at 80%; `0` for no limit. |
+| Jobs › Review (`jobs.review`) | `risky` | Which verified work gets a reviewer without asking: `risky` (what the router called risky), `all` or `off`. |
+| Memory › Filed by (`memory.model`) | `local` | What the memory pass runs on: `local`, `off` (the chat model saves directly; what is said is still kept and found by search), or any API model that is on. The weekly tidy runs only on `local`. An upgrade carries `scribe.model` over; a `dream.model` set alone is not taken, so filing stays local. |
+| Memory › Local model (`model.url`) | `https://huggingface.co/Qwen/Qwen3-4B-GGUF/resolve/main/Qwen3-4B-Q4_K_M.gguf` | The local model's download address: a `.gguf` file over https (plain http only on this machine). A token in it (`https://user:token@host/…`) is sent as a header and never shown. The file keeps its name under `models/`. Downloaded as it is set; the old model is used until the new one is there. |
+| Projects › New ones go in (`projects.home`) | `~` | Where new projects are created. |
+| Shell › Network (`shell.network`) | `on` | `off` keeps the sandboxed shell to this machine: loopback and local sockets only. |
+| Shell › Sandbox (`shell.sandbox`) | `on` | The agent's shell in the macOS sandbox ([Safety](https://github.com/sumododda/sumo-agents/wiki/Safety)). Read when a chat or job starts. |
 
 **Settings that went away** carry over on upgrade, and `sumo config <old name>` says what each became:
 `chat.motion off` is `chat.screen still`, `chat.plain on` is `chat.screen plain`, and `model.source`, `model.repo`
@@ -148,15 +153,13 @@ a cache read. Writing the cache costs 1.25× input on every model. A reply Opus,
 be answered by the API on another model (`fallbacks`, on an API key and a Claude Code token alike); the ledger prices the
 model that answered.
 
-```sh
-sumo models                  # each model: on or off, its API id, and why
-sumo models discover         # ask the API again which ones this credential can use
-sumo models disable fable    # keep one out of the chat, router and memory pass (`enable` undoes it)
-```
+On the settings page, **API models** has a switch for each, and **Discover** asks the API again which ones this
+credential can use. A model something uses (the chat's model, the jobs' smallest, the memory pass's) is not turned
+off under it: the page says which to change first. `sumo models` lists each model: on or off, its API id, and why.
 
 `sumo setup` checks once (`GET /v1/models/<id>` per model) and turns off the ones your credential lacks.
 `discover` re-checks but leaves models you turned off by hand off. A failed check changes nothing. A model
-that is off is hidden from the router, refused by `/model` and `sumo config`, never used for a retry, and
+that is off is hidden from the router, refused by `/model` and the settings page, never used for a retry, and
 won't run a job that was routed to it earlier. `sumo doctor` fails if no model is on or a configured one is off.
 
 **Environment variables**

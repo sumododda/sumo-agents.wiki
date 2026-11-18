@@ -72,7 +72,7 @@ with what came back under `⎿`, your messages behind an orange bar, a rounded b
 in a yellow frame.
 
 ```
-█▀▀ █ █ █▀▄▀█ █▀█   sonnet · low  sumo 0.6.1
+█▀▀ █ █ █▀▄▀█ █▀█   sonnet · low  sumo 0.7.0
 ▄▄█ █▄█ █ ▀ █ █▄█   shop-api (main) · ~/code/shop-api
 
 ┃ the cart total is wrong when a coupon is applied — fix it and add a test
@@ -101,7 +101,7 @@ in a yellow frame.
   sonnet · low · 11k context · $0.06   shop-api (main)    / commands · ? keys
 ```
 
-- **The header:** the route and the version (`sumo 0.6.1`) beside the name, and under them the project the tools
+- **The header:** the route and the version (`sumo 0.7.0`) beside the name, and under them the project the tools
   work in with its branch, then the folder it is. Opened in a folder that is not a project, that is scratch, and the
   header says so: `sumo project add .` there makes the folder a project. Until something is said, a faint line under
   it suggests what to try, and the box says `Ask anything`; the keys are in the row under the box.
@@ -205,7 +205,8 @@ is measurable from tens of thousands of tokens. **A new task deserves a new sess
   why, what was tried, what is done and what is next, the files, commands and error text, what you said. A fresh
   session starts with it, and it rides in with your next message. If none can be written, the session goes on.
 - **Nothing is lost.** When a reply reports finished work on a project, the memory pass records where it
-  stopped (a finished job records itself), and the next session's memory block brings back the latest three.
+  stopped (a finished job records itself), and the next session's memory block brings back the latest three of
+  the last 14 days.
   Open jobs resume from their briefs. `/resume` restores a session whole for 30 days, for the price of one
   uncached turn.
 - **Old tool output is cleared first.** Past 100k tokens the API drops the oldest tool results, at least 40k at a

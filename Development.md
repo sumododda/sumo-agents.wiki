@@ -14,7 +14,7 @@ Then `sumo` runs straight from the repo, so edited code is live immediately. A r
 npm test                                                           # offline suite, recorded answers, no real model calls
 node probes/scope-accuracy.mjs                                     # live: local memory writer on 30 turns, $0, ~90 s
 node probes/scope-accuracy.mjs haiku                               # same turns on Haiku, a few cents
-node probes/memory-quality.mjs                                     # live: memory over time, five scenarios, $0 locally
+node probes/memory-quality.mjs                                     # live: memory over time, nine scenarios, $0 locally
 node --disable-warning=ExperimentalWarning test/router-probes.mjs  # live: the router's grading set
 node --disable-warning=ExperimentalWarning probes/coding-eval.mjs  # live: eight small jobs, scored on what they never saw
 ```
@@ -62,13 +62,16 @@ the real screen in it at a given width, type keys into it and read what it shows
 ### The memory probe
 
 `probes/memory-quality.mjs` asks whether memory stays right over time. Twelve scripted lines in five
-conversations go through the real hooks in a fresh home; the memory pass files after each conversation and tidies
-at the end. Five scenarios are judged on what memory then holds: a correction replaces what it corrects, a thing
-said twice in other words is one memory, two facts that cannot both be true are raised, a standing rule is kept in
-its project, and a request for work is never filed. `--runs k` uses k fresh homes and gives pass^k beside pass@k;
+conversations go through the real hooks in a fresh home; the memory pass reads each conversation when it is over
+and tidies at the end. Nine scenarios are judged on what memory then holds: a correction replaces what it corrects
+and stays in history, a thing said twice in other words is one memory, two facts that cannot both be true are
+raised, a standing rule is kept in its project, a request for work is never filed, nothing is held as a guess, and
+every memory cites words from the turn it names and is that turn's own sentence, as typed. Notices that tie an
+unrelated pair are counted beside them. `--runs k` uses k fresh homes and gives pass^k beside pass@k;
 `--model m` runs the pass on another model, to compare. On the local model it costs $0; it reads the real home
 only for the model file and llama-server. Its judges are tested on final states made by hand
-(`test/memory-quality.test.mjs`).
+(`test/memory-quality.test.mjs`). On your own history, `sumo memory eval` measures the same extractor: the
+searches that once found nothing, and the turns behind memories you threw out or stated.
 
 ## Repository layout
 
@@ -93,12 +96,15 @@ src/
   tools.mjs            the shell and editor, with their policy · guard.mjs the refused commands
   sandbox.mjs          the macOS sandbox around the model's shell
   web.mjs              web search and fetch · mcp.mjs MCP servers, transports, allow list
-  sessions.mjs         sessions, turns, context thresholds, saved state · transcript.mjs · images.mjs
+  sessions.mjs         sessions, the journal of turns and replies, context thresholds, saved state · transcript.mjs · images.mjs
+  spool.mjs            where an event waits when a hook could not write it, and its replay
   lock.mjs             one holder per job run or chat session · logs.mjs Sumo's own logs, rotated, and crash files
 
   memory.mjs           the memory store · db.mjs SQLite schema, migrations and full-text search
   render.mjs           memories as an agent reads them · text.mjs words, stems, token estimates, did-you-mean
   keeper.mjs           the memory pass · scribe.mjs its filing · dream.mjs its tidying · apply.mjs the only way a suggestion becomes a memory
+  ledger.mjs           the extractor's version and how its filing stands · rebuild.mjs `sumo memory rebuild`
+  search.mjs           the one search, memories then conversations · check.mjs memory's self-checks, status and `sumo help hooks` · memeval.mjs `sumo memory eval`
   prime.mjs            the block a session starts with · recall.mjs searching memory before asking
   workflows.mjs        taught workflows and their gates · guides.mjs auto-loaded guides
   redact.mjs           secret scrubbing · page.mjs, page.html the `sumo memory` page · export.mjs export and backups

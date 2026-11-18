@@ -16,24 +16,30 @@ fetches as `Fetch(…)` with size, and cited pages are listed under the reply.
 
 ## MCP servers
 
-Sumo connects to MCP servers you configure (Azure DevOps, Slack, …). None are set up by default. Config lives in
-`~/.sumo-agents/mcp.json` in Claude Code's format, so an existing config can be pasted in.
+Sumo connects to MCP servers you add (Azure DevOps, Slack, …). None are set up by default. They are added, switched
+and removed on the settings page, under **MCP servers** (`/config` in a chat, or `sumo config` at a terminal), and
+kept in Sumo's database: there is no file to edit. An `mcp.json` from an earlier Sumo is moved in once, with its
+allow lists, and renamed `mcp.json.imported`.
+
+- **+ add a server**: paste a command (`npx -y @azure-devops/mcp <your-org>`) or an address (`https://host/mcp`);
+  the name is read from it. Then a login: none, Claude Code's (below), or a header (`Authorization: Bearer ${TOKEN}`)
+  or variables (`TICKETS_TOKEN=${TICKETS_TOKEN}`) that name the token.
+- **Bring them in from Claude Code**: the servers Claude Code knows, its own and this project's, read from
+  `~/.claude.json` and never written, picked with space. One whose header or environment holds a token itself is
+  listed but not brought in.
+- **A server's row** opens its tools, each switched to run without asking or to ask first; `a` switches them all
+  (new ones too). **remove this server** asks first.
 
 ```sh
-sumo mcp add azure-devops -- npx -y @azure-devops/mcp <your-org>                    # stdio process
-sumo mcp add tickets --env 'TICKETS_TOKEN=${TICKETS_TOKEN}' -- npx -y <the server>  # pass a token by name
-sumo mcp add remote --url https://host/mcp --header 'Authorization=Bearer ${TOKEN}' # streamable HTTP
-sumo mcp add slack --url https://mcp.slack.com/mcp --from-claude                    # Claude Code's login (below)
-sumo mcp                                       # all servers: status, tools, what may run unasked (/mcp in chat)
-sumo mcp tools <name>                          # one server's tools
-sumo mcp allow <name> <tool>|all               # run without asking (`revoke` undoes it)
-sumo mcp remove <name>
+sumo mcp                # all servers: status, tools, what may run unasked (/mcp in chat)
+sumo mcp tools <name>   # one server's tools
 ```
 
-**Secrets.** `${NAME}` is filled from your shell when the server starts, so the file never holds a token. An
+**Secrets.** `${NAME}` is filled from your shell when the server starts, so Sumo never keeps a token; a header or
+variable typed with one in it is refused. An
 unset name refuses that server with the reason. A stdio server inherits your environment (minus Sumo's own
-credential) plus any `--env` entries, and gets Sumo's `node` first on `PATH` so `npx` is found. Use full paths:
-servers start in Sumo's working directory. A `--url` must be `https://`; plain `http://` is taken only for
+credential) plus the variables given, and gets Sumo's `node` first on `PATH` so `npx` is found. Use full paths:
+servers start in Sumo's working directory. An address must be `https://`; plain `http://` is taken only for
 `127.0.0.1` and `localhost`. A server that answers with a redirect is refused, not followed: the headers you
 gave it, and the call itself, would be carried to wherever it points.
 
@@ -43,28 +49,31 @@ login of an app registered with them. Sumo reaches them through Claude Code's:
 ```sh
 claude mcp add --transport http --scope user slack https://mcp.slack.com/mcp
 claude mcp login slack
-sumo mcp add slack --url https://mcp.slack.com/mcp --from-claude
 ```
+
+Then, on the settings page, **+ add a server** with `https://mcp.slack.com/mcp` and Login: Claude Code's, or bring
+it in from Claude Code's list.
 
 Sumo reads the token Claude Code keeps for that URL (its `.credentials.json` under `CLAUDE_CONFIG_DIR` or
 `~/.claude`; without that file, on macOS, the keychain: when macOS asks, choose Always Allow) and sends it as the
 bearer token. It borrows the token and never refreshes it; Claude Code refreshes it whenever it runs. No login,
-or one that has run out, is an error naming the `claude` command to run. `--from-claude` and `--header` don't go together.
+or one that has run out, is an error naming the `claude` command to run.
 
 **Context cost.** Tools are deferred behind Anthropic's tool search: no schema enters the context until the
 model searches for it, so 40 unused tools cost nothing per turn and the cache is untouched. The system prompt
 only names each server and its tool count. The chat and all jobs get the same tools.
 
 **Permissions.** Every call is checked against an allow list. An unlisted tool asks on the chat's screen, with
-the call's whole input (a very long one is cut, and says so): `y` once, `a` always (written to the file), `n`
+the call's whole input (a very long one is cut, and says so): `y` once, `a` always (kept for later chats), `n`
 refuse, `r` refuse with your reason, Esc stop the turn (for a background job's call, Esc refuses just that call).
 Jobs delegated from the chat ask on the same screen, tagged with their id. With nobody to ask (`sumo job run` in a
-terminal, or piped chat) the call is refused with the `sumo mcp allow` command that would permit it. A refusal is
+terminal, or piped chat) the call is refused, naming the row on the settings page that would permit it. A refusal is
 final for that call; three refused without a reason end the conversation.
 
-Only you change the allow list: `a` at the keyboard, or `sumo mcp allow` / `revoke` typed yourself. The model's
-shell is refused those (and `add` / `remove`), and the file is a
-[guarded file](https://github.com/sumododda/sumo-agents/wiki/Safety#guarded-files).
+Only you change the allow list: `a` at the keyboard, or the settings page. The page needs you at a terminal, which
+the model's shell never is, and `mcp.json` stays a
+[guarded file](https://github.com/sumododda/sumo-agents/wiki/Safety#guarded-files), so a file planted there is never
+read. A change made on the page reaches a chat already open when it starts again; an `a` answer applies at once.
 
 **Behavior.** Output gets the same size cap and redaction as any tool output, under a line that marks it as data
 from that server, not instructions; images and files are described, not sent. A call has 2 minutes (a server's
