@@ -15,6 +15,12 @@ model stops calling tools. The chat's request carries
   conversation instead (a system message carrying only the effort), so the cached history isn't written again; a
   new model writes it again either way. A Claude Code token takes both, as an API key does.
 
+On [Cursor's models](https://github.com/sumododda/sumo-agents/wiki/Jobs#cursors-models) the loop is Cursor's, through
+the Cursor SDK: Sumo's prompt and today's date go in the first message, and each call to the shell, the editor, a
+job tool or an MCP tool comes back to Sumo, through the same gate and sandbox. Each call and what came back joins
+the conversation as a call on Claude would, so a turn back on Claude reads what was done. The brakes below hold
+there too.
+
 **Reliability**
 
 - Overloads, rate limits, 5xx errors, timeouts and dropped connections or streams are retried up to six times,
@@ -48,18 +54,19 @@ model stops calling tools. The chat's request carries
 | A turn ends | The final answer is kept whole in the journal, beside what you said. No memory pass starts. | 0 |
 | A session starts or ends, and a conversation has finished (ended, or silent 30 minutes) | The memory pass runs in the background: it reads each finished conversation once and files what you stated, in your words. A job being created reads the conversation still going on. | 0 |
 | A session starts and a week has passed since the last tidy | The pass tidies as well: search terms filled in, rules checked for being said twice, pairs judged and raised for you (see [Projects and memory](https://github.com/sumododda/sumo-agents/wiki/Projects-and-memory#memory)). | 0 |
-| Every API request (retries, failures and compactions included) | One ledger row: tokens in, cached, written, out, cost, the model that answered, the job or session, and why the cache was written again when it was. `sumo cost` sums them, and `sumo memory status` the memory pass's own. | 0 |
+| Every request to a hosted model (retries, failures and compactions included; Cursor's at its list rates) | One ledger row: tokens in, cached, written, out, cost, the model that answered, the job or session, and why the cache was written again when it was. `sumo cost` sums them, and `sumo memory status` the memory pass's own. | 0 |
 
 ## The local model
 
-One local model handles the bookkeeping: routing every job and every `auto` chat turn, the memory pass (filing
+One local model handles the bookkeeping: sorting every job and every `auto` chat turn for routing, the memory pass (filing
 and tidying), and looking every 30 requests at whether a job is going round in circles. It is **Qwen3-4B at Q4_K_M**
 (2.5 GB), served by llama.cpp's `llama-server`.
 
 - **Router calls** use no thinking and answer in about a second.
 - **Memory pass calls** use thinking capped at 1,024 tokens; a filing call takes 8–15 s.
 - Every answer is held to a JSON schema by the server's grammar, then checked by code: a route against the
-  models that are on, a memory against what you actually typed.
+  models that are on (or, with a [scorecard](https://github.com/sumododda/sumo-agents/wiki/Jobs#the-scorecard)
+  saved, only the job's sorting, from which code picks the route), a memory against what you actually typed.
 
 **The server** starts on first use and stays running, detached, over `~/.sumo-agents/models/` with a 32k context.
 It sleeps after 10 idle minutes (< 0.5 GB resident), wakes in under a second, takes up to ~15 s on first load,
@@ -68,8 +75,9 @@ and uses ~7 GB while answering. When the memory pass is on the local model,
 so a new model file or binary takes effect. Logs go to `~/.sumo-agents/logs/llama-server.log`.
 
 On the settings page (`/config` in a chat, `sumo config` at a terminal), **Memory › Local model** takes another GGUF
-file's address and downloads it as it is set, and **Memory › Filed by** runs the memory pass on an API model that is
-on, or turns it `off`.
+file's address and downloads it before the setting changes: the model in use keeps working meanwhile, a failed
+download changes nothing, and `sumo config` waits for it on Esc and says how it went. **Memory › Filed by** runs the
+memory pass on an API model that is on, or turns it `off`.
 
 **Fallback.** If a local call fails (server down, input past 32k, answer cut off or unreadable) and a credential
 is set, the filing call is retried once on the cheapest API model that is on (Haiku unless you turned it off) — at

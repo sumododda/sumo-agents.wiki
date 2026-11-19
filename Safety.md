@@ -27,13 +27,15 @@ Checked in plain code before anything runs. No memory or model is consulted.
   [asked](#outside-the-project). It never shows or writes a secret file, and never changes git's hooks or config.
 - **Shell commands** start in the project directory and read what you can. On macOS they write only where
   [the sandbox](#the-sandbox) lets them. They run with your full environment (so probes and smoke tests can use
-  your tokens) *minus* the Anthropic credentials (`ANTHROPIC_API_KEY`, `CLAUDE_CODE_OAUTH_TOKEN`,
-  `ANTHROPIC_AUTH_TOKEN`).
+  your tokens) *minus* Sumo's own credentials (`ANTHROPIC_API_KEY`, `CLAUDE_CODE_OAUTH_TOKEN`,
+  `ANTHROPIC_AUTH_TOKEN`, `CURSOR_API_KEY`).
 - **No command waits on a prompt.** Git asks for no password, editor or pager, and ssh runs in batch mode unless
   you set an ssh command of your own. A command is stopped after 2 minutes with no output, or 9 minutes in all;
   `timeout 600 <cmd>` asks for longer, up to 30 minutes. One ending in `&` runs in the background with its own
   log, and is stopped when the chat or job that started it ends.
-- **Recognized secrets in output are redacted.**
+- **Recognized secrets in output are redacted.** Sumo's own credentials are redacted by their value, whatever
+  their shape, wherever they would be written: a Cursor key has no shape a pattern knows, and a file the model
+  reads (`~/.zshrc`) can hold one.
 - **The model's shell can't change what you control.** Every command it runs carries a marker, under which
   `sumo` refuses changing the MCP allow list, the models and the configuration (`! sumo …` does it yourself),
   and what cannot be taken back in memory: `sumo forget --purge`, `sumo memory rebuild` (it may run `--dry-run`),
@@ -48,13 +50,16 @@ On macOS the agent's shell, and the project's checks a job runs, run in a Seatbe
 - the project, and the git directory it commits to;
 - the temporary folders;
 - Sumo's home (`~/.sumo-agents`) — its scratch, job folders and logs, but never sumo's own state: the memory
-  database, `mcp.json` (even before it exists), `bin`, `models`, `eval.env` and the `spool` (its lines are
-  replayed into the journal as what you said) stay read-only to the shell;
+  database, `mcp.json`, `bin`, `models`, `eval.env`, the `spool` (its lines are replayed into the journal as what
+  you said), the memory pass's locks (one naming a process that never ends would stop filing without a word) and
+  the saved sessions (`/resume` picks them up as the conversation itself) stay read-only to the shell, each by its
+  path, before it exists too;
 - the tool caches that exist (`~/.npm`, `~/Library/Caches`, `~/.cache`, `~/.cargo/registry`, `~/.gradle/caches`, …);
 - anything you opened for the session at the [editor's question](#outside-the-project).
 
-Inside those, git's hooks and config (and the hooks folder `core.hooksPath` names, such as husky's) and the
-[guarded files](#guarded-files) that exist stay read-only: git and your shell run them later, outside the sandbox.
+Inside those, git's hooks and config (and the hooks folder `core.hooksPath` names, such as husky's) stay
+read-only, and so do the [guarded files](#guarded-files), whether they exist yet or not: git and your shell run
+them later, outside the sandbox, and a `.envrc` the shell created would be run the same.
 
 - **A plain `sumo` command the model runs is run as sumo itself,** outside the sandbox: `sumo search …`,
   `sumo add …`, `sumo memory run`, `sumo job show 3`. Plain means words alone — no `$`, pipe, redirect, glob or
@@ -95,10 +100,12 @@ file anywhere else is put to you as the change itself (`Change this file outside
 | `r` | No, and say why. |
 
 - A write is judged by where it lands: through every link, by its real path, under any spelling or case of its
-  name. A link that points somewhere else is asked about, naming its target. The file is opened without following
-  a link at its last name, and written only if it is the file that was checked.
+  name. A link that points somewhere else is asked about, naming its target. Where the change lands is decided
+  once, at the checks: the file is opened there without following a link at its last name, only if it is the file
+  that was checked, and read and written through that one opening, so a file swapped for a link while the editor
+  works cannot have the change written through it. A FIFO, a device or a socket is refused at once, never opened.
 - A file with another name elsewhere (a hard link) is asked about each time, like a guarded file: a change to
-  it changes the other too.
+  it changes the other too. One reached through a link is asked about the same way.
 - `d` is never offered for your home, anything above it, or `/`. A file directly in your home can be opened
   alone (`a`), never its folder.
 - A job's question is tagged with its id, and what it opens lasts for that job's run. With nobody to ask
@@ -113,19 +120,20 @@ runs, your editor, a program that trusts a key. Changing one changes what runs n
 - Shell start-up: `.zshrc`, `.zshenv`, `.zprofile`, `.zlogin`, `.bashrc`, `.bash_profile`, `.bash_login`,
   `.profile`, `.envrc`
 - Tool settings: `.npmrc`, `.yarnrc`, `.yarnrc.yml`, `bunfig.toml`, `.pre-commit-config.yaml`, `lefthook.yml`,
-  `.mcp.json`, `.claude`, `.codex`, `.agents`
+  `.mcp.json`, `.claude`, `.codex`, `.agents`, `.cursor`
 - Editor settings: `.vscode`, `.idea`, `.devcontainer`
 - Credentials: `.ssh`, `.aws`, `.gnupg`, `.kube`, `.docker`, `.netrc`, `.git-credentials`, `.pgpass`
 - In your home only: `.gitconfig` and `.config/git` (git runs what they name), `Library/LaunchAgents` (run at
   login), `.local/bin` and `bin`, `.vimrc`, `.config/nvim`, `.config/fish`, `.tmux.conf`
 - Any folder on your `PATH`: a program put there runs whenever its name is typed
 - Any repository's `.git` folder, and Sumo's own files: the memory database (settings and MCP servers too), `mcp.json`,
-  `bin`, `models`, `eval.env`, `spool`
+  `bin`, `models`, `eval.env`, `spool`, the memory pass's locks, the saved sessions
 
 The named ones count only directly under the project or your home: a `.vscode` deep in a package is the
 package's. Names match in any case (on a Mac's disk `.ENVRC` is `.envrc`).
 
-- The sandbox keeps the ones that exist read-only for the shell.
+- The sandbox keeps each read-only for the shell, by its path, whether it exists or not: a guarded file the shell
+  could create would be read later all the same.
 - The editor asks each time: `Change this guarded file?`, with why it is guarded. `y` once, `n` or `r` no. Never
   for the session.
 - The project's git hooks and config are never changed by the editor at all.
@@ -146,7 +154,7 @@ request in a prompt.
 | Matched destructive and secret-reading commands refused | Treating a web page, a file, an MCP result or a job's report as data, not instructions |
 | On macOS, the shell's writes held to the project, temp, Sumo's home and tool caches; git's hooks and config and guarded files read-only | |
 | The editor's changes outside the project and to guarded files asked first; secret files never shown | |
-| Anthropic credentials withheld from the agent's commands; env dumps refused; secrets redacted | |
+| Sumo's credentials (Anthropic's, Cursor's) withheld from the agent's commands and MCP servers, and redacted by their value; env dumps refused; secrets redacted | |
 | The model's shell refused the MCP allow list, the models, the configuration, and erasing, rebuilding or mending memory; a job refused every memory write | |
 | What a job learned while it read the web or an MCP server held for you to confirm | |
 | A memory of your words only when the quoted words are found in the turn it names; nothing kept as a guess | |

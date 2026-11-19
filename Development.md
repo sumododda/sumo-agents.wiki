@@ -7,8 +7,10 @@ node bin/sumo.mjs setup    # point ~/.sumo-agents/bin/sumo at this clone instead
 npm run build:bin          # optional: a standalone binary in dist/sumo-agents/ (needs Bun); move the folder whole
 ```
 
-Then `sumo` runs straight from the repo, so edited code is live immediately. A release is a commit on
-`main` that raises the version in `package.json`: the workflow runs the suite and publishes it.
+Then `sumo` runs straight from the repo, so edited code is live immediately. A push or merge to
+`main` only runs the suite. A release is a GitHub Release tagged `v` and the version in `package.json`, on a commit on `main`:
+the suite runs again on it, and it is published once approved. A prerelease carries a version like `0.9.0-rc.1`
+and goes to npm's `next` tag.
 
 ```sh
 npm test                                                           # offline suite, recorded answers, no real model calls
@@ -17,6 +19,7 @@ node probes/scope-accuracy.mjs haiku                               # same turns 
 node probes/memory-quality.mjs                                     # live: memory over time, nine scenarios, $0 locally
 node --disable-warning=ExperimentalWarning test/router-probes.mjs  # live: the router's grading set
 node --disable-warning=ExperimentalWarning probes/coding-eval.mjs  # live: eight small jobs, scored on what they never saw
+node probes/cursor-job.mjs [composer|grok]                         # live: one small job on Cursor, a few cents of CURSOR_API_KEY's usage
 ```
 
 ### The coding eval
@@ -106,7 +109,7 @@ scripts/build-bin.mjs  `npm run build:bin`: the standalone binary, built with Bu
 src/
   cli.mjs              command parsing and dispatch
   setup.mjs            setup, doctor, config defaults, the model download
-  catalog.mjs          the API models and their on/off switches
+  catalog.mjs          Claude's and Cursor's models, their on/off switches and Discover
   auth.mjs             credentials and the API client
   paths.mjs            where the home and the repo are · sqlite.mjs node:sqlite, or bun:sqlite in the binary
 
@@ -132,7 +135,8 @@ src/
   projects.mjs         the project registry · scan.mjs, card.mjs what a project declares, as a card
   jobs.mjs             jobs · jobtools.mjs the tools a job gets · verify.mjs the checks behind DONE
   worktree.mjs         a second worker's own git worktree, and bringing its change back
-  route.mjs            routing for jobs and `auto` chat turns, and per-route stats
+  route.mjs            routing for jobs and `auto` chat turns, and per-route stats · scorecard.mjs the benchmarks it reads
+  cursor.mjs           a conversation on a Cursor model, through the Cursor SDK, answered by Sumo's tools
   cost.mjs             `sumo cost`: the ledger by kind and model, and why the cache was written again
   local-server.mjs     the llama-server behind the router and the memory pass · model.mjs calls to it and the API, and the prices
   herdr.mjs            a Herdr tab per job, to watch it work
@@ -142,5 +146,5 @@ test/fixtures/         stand-ins: a fake terminal, llama-server and MCP server
 probes/                live measurements: memory scope, memory quality, the coding eval (tasks in coding-eval-tasks.mjs and coding-eval-hard.mjs)
 ```
 
-Stack: Node, the Anthropic SDK, Ink and React, and SQLite full-text search (`node:sqlite`, FTS5; `bun:sqlite` in
+Stack: Node, the Anthropic SDK, the Cursor SDK (for Cursor's models), Ink and React, and SQLite full-text search (`node:sqlite`, FTS5; `bun:sqlite` in
 the standalone binary).

@@ -56,7 +56,8 @@ work there: then it is kept as a patch, with the command that applies it. Failed
 is kept in the job folder: `changes.diff` to read, and `change.patch` whole, binary files included, for
 `git apply`. If either can't be written, the tree stays. A linked dependency that loads the project's own source
 (a workspace package, an editable Python install) would test the project's code, not the worker's: baseline and
-verify name it and judge nothing until it is installed in the worktree. Outside git, the chat runs one worker per project at a time and
+verify name it and judge nothing until it is installed in the worktree; a link that leads nowhere, or an editable
+install pointing outside the project, is not one. Outside git, the chat runs one worker per project at a time and
 `sumo job new` warns when another is running there.
 
 **Several attempts.** `--attempts 2|3` (the `attempts` field of `delegate`) runs a worker task two or three
@@ -87,16 +88,22 @@ sumo job stats [--project S]
 ## Routing: which model a job gets
 
 The chat model never decides this. When a job is created or retried, a local 4B model (Qwen3-4B via
-llama.cpp) reads the role, title, task, the project's stack and history, and the models it may pick: the
-ones that are on, from `jobs.floor` up. It classifies the job (kind, how much code it touches, risk) and
-answers with a model, an effort and a one-sentence reason. It runs locally, costs nothing, and takes about a
-second once loaded.
+llama.cpp) reads the role, title, task and the project's stack, and sorts the job: its kind (mechanical,
+routine, hard, novel), how much code it touches, whether it is risky, and a one-sentence reason. Code then
+picks the route from the [scorecard](#the-scorecard): the cheapest model and effort, Claude's or Cursor's, that
+scores high enough for the job, among the models that are on, from `jobs.floor` up. The router runs locally,
+costs nothing, and takes about a second once loaded.
 
 ```
-created j27 [worker·sumo-agents·not started] Session hygiene: context gauge …
-route: opus/high — router: a new feature across hooks and sessions with tests; policy: a first attempt runs at high effort at most (the router said opus/xhigh)
-run it: sumo job run j27   (append & to carry on without waiting for it) — inside the chat: delegate with job j27
+created j8 [worker·shop-api·not started] Cart total wrong with a coupon
+route: opus/medium — router: a bug whose cause is unknown; scorecard: hard, a few files needs 0.61, what opus/low scores a step smaller; opus/medium scores 0.76 at $2.91 a task on the benchmarks, the cheapest of 3 that do
+run it: sumo job run j8   (append & to carry on without waiting for it) — inside the chat: delegate with job j8
 ```
+
+Without a scorecard — none fetched yet, or one fetched before the catalog moved a model on — the router names the
+route itself by a fixed rule over Claude's models alone: Haiku for mechanical, Sonnet for routine, Opus for hard,
+Fable for novel, effort by how much code it touches, one step more when risky. It is then shown the project's
+history and the models it may pick.
 
 An open job is said as it is: `not started` until a run takes it, `running` while one holds it, `stopped` when a
 stop (its budget, its time, Esc) left it open, `needs_input` while it waits on you.
@@ -106,8 +113,8 @@ stop (its budget, its time, Esc) left it open, `needs_input` while it waits on y
   - `jobs.floor` (default `haiku`): no job starts below it while a model at or above it is on.
   - A first attempt runs at `high` effort at most, and a worker's starts on Opus, not Fable, while Opus is on.
   - A scout's first attempt runs on `sonnet/low`, not Haiku, while Sonnet is on.
-  - A retry of a job that failed or drew 3+ Important findings runs at least one step above it: the next
-    model up that is on, or one effort up on the top one.
+  - A retry of a job that failed or drew 3+ Important findings runs above it: on a route the scorecard scores
+    higher, else the next model up that is on, or one effort up on the top one.
   - A reviewer created with `--reviews` runs on at least the judged job's model, at `medium` effort or more.
 - **If the router fails** (missing, errors, or answers something invalid), the command exits with an error
   and **no job is created**. `sumo doctor` fails while the router is missing.
@@ -115,18 +122,80 @@ stop (its budget, its time, Esc) left it open, `needs_input` while it waits on y
   bug hunt) is hard. Without this, audits and summaries were read as "novel changes" and sent to the most
   expensive model.
 - **History is evidence against a route only:** a model/effort that failed in this project, or that a
-  review found Important issues in. Clean runs are left out, since a router shown one keeps choosing it.
-- **A retry** is routed like a new job, plus what the previous attempt ran on and how it ended.
+  review found Important issues in. Clean runs are left out, since a router shown one keeps choosing it. With
+  a scorecard, code passes over a route when half or more of its jobs here failed or its reviews averaged 3+
+  Important findings.
+- **A retry** is sorted like a new job, and code takes a route that scores more than the attempt retried, never
+  that one again. Without a scorecard the router is also told what the previous attempt ran on and how it ended.
 - **Effort is real.** It is sent as `output_config.effort`, and the ledger records which model actually
   answered each request.
-- Models: `haiku`, `sonnet`, `opus`, `fable` (only those [switched on](https://github.com/sumododda/sumo-agents/wiki/Install#configuration)). Effort: `low`,
+- Models: `haiku`, `sonnet`, `opus`, `fable`, and [Cursor's](#cursors-models) `composer` and `grok` (only those
+  [switched on](https://github.com/sumododda/sumo-agents/wiki/Install#configuration)). Effort: `low`,
   `medium`, `high`, `xhigh`, `max`.
+
+### The scorecard
+
+Discover, on the settings page, and the first `sumo setup` fetch three published benchmarks and save them.
+None needs a key, and no model reads them: code does.
+
+| Source | What it scores | Per |
+|---|---|---|
+| [CursorBench](https://cursor.com/cursorbench), as [Epoch AI](https://epoch.ai/benchmarks) collects it (CC-BY) | coding-agent tasks passed, and what one costs | model and effort |
+| [LMArena's agent board](https://huggingface.co/datasets/lmarena-ai/leaderboard-dataset) (CC-BY-4.0) | people's votes in agent sessions | model and effort |
+| [Artificial Analysis](https://artificialanalysis.ai)'s Intelligence Index, via [modelgrep](https://modelgrep.com/api) | general intelligence | model |
+
+Each scores on its own scale, so a score is never averaged as it is. Within each source it becomes a place
+among Sumo's models, 0 the worst and 1 the best, and a route's score is the mean over the sources that list
+the model. An effort a source skips borrows its nearest, so a source that ranks only some efforts never lifts
+the ones it leaves out. A source that can't be read keeps its last copy.
+
+Code then takes the cheapest route whose score clears the bar for the kind: mechanical 0, routine 0.3, hard 0.55,
+novel 0.75. It looks only at the effort the job's size asks for or above (low for one spot, medium for a few files,
+high for many interacting parts), one step more when the work is risky, which also makes routine work hard. The
+sizes are taken in turn from the smallest, each needing what the pick one size smaller scored, so larger or risky
+work never gets a lower-scoring route than smaller work of the same kind. On equal prices the lower rung wins: the
+model lower on the ladder, then the lower effort. When nothing clears the bar, the best-scored route is taken. The
+rules above still hold after it.
+
+```
+route: sonnet/medium — router: an ordinary feature with a clear spec; scorecard: routine, a few files needs 0.4, what sonnet/low scores a step smaller; sonnet/medium scores 0.43 at $0.52 a task on the benchmarks, the cheapest of 6 that do
+```
+
+A route is priced by what your jobs cost, since neither API gives a cost back here: its own average over the
+finished jobs of the same role that ran on it; else the benchmarks' cost of a task, scaled to the size of your jobs
+by how the routes the ledger has priced compare with what the benchmarks say of them; else your typical job's tokens
+at the model's list prices. A job that failed before anything was billed is not a price, and a scout's reading never
+prices a worker's route. One pick compares one kind of price: every route at what a job costs here, or, with no job
+in the ledger yet, every route at what a benchmark task costs.
+
+`sumo models` prints the scores under the models; `/scorecard` in the chat fetches them again and shows every step. A source
+that fails is tried once more before its last copy is kept. On the Nov 18 2026 scores, the bars give the old rule's
+routes back for mechanical, routine and hard work, and send novel work to Opus, which scores above the
+catalog's Fable 5.1. Claude's models win every kind of work on score and price: Composer scores lowest of all and Grok
+below Sonnet, so they clear only the mechanical bar, where Haiku costs less. Cursor's are picked once your own jobs
+show them cheaper.
+
+### Cursor's models
+
+With `CURSOR_API_KEY` exported and Discover run, `composer` (Composer 2.5) and `grok` (Grok 4.7) join the ladder a
+job is routed on, above Haiku: `haiku · composer · grok · sonnet · opus · fable` (`jobs.floor` cuts it there). The
+scorecard weighs them with Claude's; without one, the rule names Claude's alone. A job on one runs through the Cursor
+SDK, at the model's standard variant, never Fast: Cursor runs the loop, and Sumo's tools answer it — the shell, the
+editor, the job's tools, the MCP servers — through the same gate, guard and sandbox, one call at a time. The agent
+keeps none of Cursor's own tools but its web search and fetch, whatever its role, and Sumo never sees what they
+return, so the job is taken to have read the web. It has no advisor. Sumo's instructions and today's date go in its
+first message. Each request is priced at Cursor's list rates for the standard variant (Composer $0.50/$2.50, Grok
+$2/$6 per million tokens in/out), and the budget, the time limit and the request limit are held after each. It is
+warned near them, stopped for a repeated call, a loop or declined calls, and reads what you tell it, as a job on
+Claude is; when its run ends, a call still at work is cut off and answered, so nothing it started outlives it.
+`sumo job run` of a job routed to Cursor needs `CURSOR_API_KEY` in that shell, and no Anthropic credential.
+`node probes/cursor-job.mjs [composer|grok]` runs one small job live, in a throwaway home.
 
 **Retried and reviewed without asking.** Once a worker closes, `sumo job run` and the chat go on:
 
 - A failed first attempt is retried once, one step up. A retry is not
   retried this way, nor one of several attempts, nor a job Sumo told to close near its budget, time or
-  request limit; `sumo job retry` still does those.
+  request limit, nor one whose DONE could not be verified here; `sumo job retry` still does those.
 - Work verified DONE in git is reviewed by a reviewer job when the router called it risky (security,
   credentials, money, migrations, concurrency). `jobs.review` is `risky` (default), `all` or `off`. Work taken
   with `--accept` is not reviewed: a review adds to the checks, it doesn't stand in for them.
@@ -220,7 +289,7 @@ against the job.
 | A secret was added (`ghp_…`, `sk-…`, `AKIA…`, PEM block, JWT) or a secret file (`.env`, `*.pem`, `id_rsa`) is in the change | **Blocks DONE** |
 | A check was already failing at baseline and a test fails now that did not fail then | **Blocks DONE** |
 | A check was already failing at baseline and still is, with the same tests failing | Allowed; both outputs kept |
-| A check was already failing at baseline and its failing tests can't be named from the output | **Unverified**: stays open, both outputs kept, until you `--accept` |
+| A check was already failing at baseline and its failing tests can't all be named from the output — fewer named than the runner counts, or a run that stopped early (pytest's `-x`, cargo without `--no-fail-fast`) | **Unverified**: stays open, both outputs kept, until you `--accept` |
 | The project declares no check command | **Unverified**: stays open until you `--accept` |
 | A check fails, then passes when run once more, or was flaky at baseline | Allowed; printed as flaky for a human to judge |
 | `look at:` added `eslint-disable`, `@ts-ignore`, `# noqa`, `it.skip` / `test.only`, `t.Skip(` … | Allowed; printed for a human to judge |
@@ -228,8 +297,16 @@ against the job.
 | `look at:` added `password=`, `token=`, or a long random string | Allowed; printed for a human to judge |
 | `note:` not a git repo | Stated, never guessed |
 
-**Escape hatches.** A refused worker is told how to proceed: fix it, finish as `FAILED`, or `sumo job ask`. When
-the checks can't run on this machine, or there are none, you (never the job itself) can take the work with
+**Naming a failure.** A failing test is named with the file, target or package it was printed under, so two tests
+called `works` in two files are two. pytest's `FAILED` and `ERROR` lines, unittest's, go's `--- FAIL` and build
+failures, cargo's targets, node's, TAP, jest, vitest and mocha are read; a test's time beside its name is left out,
+so a slower run does not make it look new. The runner's own count of failures must be matched by the names. A
+Cargo project's test check is `cargo test --no-fail-fast`, so every target runs.
+
+**Escape hatches.** A worker whose DONE is refused is told how to proceed: fix it, finish as `FAILED`, or `sumo
+job ask`. A DONE that cannot be verified here (no check, or results that cannot be compared) is the user's to
+accept: the worker asks you with its `ask` tool instead of finishing `FAILED`, and one that finishes `FAILED` after
+that is not retried one step up, which would meet the same wall. You (never the job itself) can take the work with
 `sumo job finish <id> --status DONE --accept "<why>"`: it is marked `DONE (UNVERIFIED …)`, and is never the
 attempt picked from several. So a worker's plain `STATUS: DONE` means a declared check ran and agreed.
 Only worker jobs are verified; a scout's or reviewer's `DONE` is not.

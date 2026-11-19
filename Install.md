@@ -6,6 +6,7 @@
 - [llama.cpp](https://github.com/ggml-org/llama.cpp) (`brew install llama.cpp`), for the local model that
   routes jobs and writes memory
 - One of `ANTHROPIC_API_KEY` or `CLAUDE_CODE_OAUTH_TOKEN` (from `claude setup-token`) in the environment
+- Optional: `CURSOR_API_KEY`, for [Cursor's models](https://github.com/sumododda/sumo-agents/wiki/Jobs#cursors-models)
 - `git`, for a job's worktree, its change and the checks that judge it (`sumo doctor` warns without it)
 - Optional: `herdr` (`brew install herdr`), which opens a tab per job so you can watch it work
 
@@ -19,8 +20,10 @@ sumo chat                   # start talking
 To work on Sumo itself, run it from a clone instead (see [Development](https://github.com/sumododda/sumo-agents/wiki/Development)).
 
 `sumo setup` asks nothing. It downloads the local model, 2.5 GB, from Hugging Face to `~/.sumo-agents/models/`,
-and skips it if already there. To fetch it from somewhere else, such as a mirror or an Artifactory remote, set
-**Memory › Local model** on the settings page (`sumo config`): it is downloaded as it is set.
+and skips it if already there; the first time, it also fetches the
+[scorecard](https://github.com/sumododda/sumo-agents/wiki/Jobs#the-scorecard) routing reads. To fetch the model
+from somewhere else, such as a mirror or an Artifactory remote, set **Memory › Local model** on the settings page
+(`sumo config`): it is downloaded first, and used once it is here.
 
 ```sh
 sumo setup --no-model             # skip the download
@@ -43,10 +46,11 @@ npm update -g sumo-agents   # the newest release
 sumo --version              # which sumo is running (sumo doctor's first line: the version, or a clone's commit)
 ```
 
-Every release is published from `main` by the repository's own workflow, with provenance. The database
+Every release is published from a commit on `main` by the repository's own workflow, when the maintainer publishes a GitHub Release, with provenance. The database
 migrates itself on next open, after copying itself beside it (`memory.db.pre-v<N>.bak`, N the version it was
-at; the newest three are kept), so an upgrade that goes wrong can be undone by hand. A database from a newer
-sumo is refused, never opened. Your memory in `~/.sumo-agents/` is untouched. Start a new `sumo chat` to pick up the new code. Re-run `sumo setup` only if `sumo doctor` asks, for instance after a change of Node version.
+at; the newest three are kept), so an upgrade that goes wrong can be undone by hand. One that cannot be copied (a
+full disk) is not migrated: the command says why, and sumo runs once the copy can be written. A database from a
+newer sumo is refused, never opened. Your memory in `~/.sumo-agents/` is untouched. Start a new `sumo chat` to pick up the new code. Re-run `sumo setup` only if `sumo doctor` asks, for instance after a change of Node version.
 
 ## When something goes wrong
 
@@ -109,8 +113,9 @@ Claude Code's settings yourself (`sumo help hooks` prints them), remove them the
 
 Every setting is on one page: `/config` in a chat, or `sumo config` at a terminal. ↑↓ move, ←→ change a choice or
 step a number, Enter types a value, ⌫ puts the default back, Esc closes the page and says what changed. Each change is
-saved as it is made, through the same checks as always; a value they refuse is shown in red and not stored. Turning
-the sandbox off asks first. There is no config file: the settings live in Sumo's database. Piped, with a key
+saved as it is made, through the same checks as always; a value they refuse is shown in red and not stored. Opened
+in a chat, Chat › Model and Chat › Effort change that chat too, each only its own part: a new effort keeps the model
+the chat is on, and a chat on auto goes on picking its effort. Turning the sandbox off asks first. There is no config file: the settings live in Sumo's database. Piped, with a key
 (`sumo config jobs.review`) or with `--json`, `sumo config` prints them. The page needs a person at a terminal,
 so the agent's own shell can read the settings but never change them.
 
@@ -118,16 +123,16 @@ so the agent's own shell can read the settings but never change them.
 |---|---|---|
 | Chat › Spend notice (`chat.budget`) | `5` | Dollars a chat session costs before the screen says so, once; `0` never. |
 | Chat › Effort (`chat.effort`) | `medium` | Effort when `chat.model` is a fixed model. |
-| Chat › Model (`chat.model`) | `opus` | Model for `sumo chat`. `auto` lets the local router pick model and effort per turn. |
+| Chat › Model (`chat.model`) | `opus` | Model for `sumo chat`. `auto` picks model and effort per turn, over Claude's and Cursor's models. `composer` and `grok` need `CURSOR_API_KEY`. |
 | Chat › Notify (`chat.notify`) | `on` | Bell + notification when a long turn ends in a background window. |
 | Chat › Screen (`chat.screen`) | `full` | `still` keeps the working line still: no colours flowing through it. `plain` draws the chat for a screen reader: words, not pictures (no logo, no name in blocks), ASCII marks (`*` a call, `x` a failure), no frame around the box or a question, and nothing that moves or ticks. |
 | Jobs › Advisor (`jobs.advisor`) | `off` | `on` lets a job's model ask the next model up for advice from inside a request; told at the third asking, stopped at the sixth. |
 | Jobs › Budget (`jobs.budget`) | `10` | Dollars one job may spend before it is stopped, warned at 80%; `0` for no cap. |
-| Jobs › Smallest model (`jobs.floor`) | `haiku` | The smallest model a job may run on; the router is offered only the models from there up. `sonnet` keeps every job off Haiku. |
+| Jobs › Smallest model (`jobs.floor`) | `haiku` | The smallest model a job may run on, up the ladder `haiku`, `composer`, `grok`, `sonnet`, `opus`, `fable`; routing picks only from there up. `sonnet` keeps every job off Haiku and Cursor's models. |
 | Jobs › Time limit (`jobs.minutes`) | `60` | Minutes one job may run before it is stopped, warned at 80%; `0` for no limit. |
 | Jobs › Review (`jobs.review`) | `risky` | Which verified work gets a reviewer without asking: `risky` (what the router called risky), `all` or `off`. |
 | Memory › Filed by (`memory.model`) | `local` | What the memory pass runs on: `local`, `off` (the chat model saves directly; what is said is still kept and found by search), or any API model that is on. The weekly tidy runs only on `local`. An upgrade carries `scribe.model` over; a `dream.model` set alone is not taken, so filing stays local. |
-| Memory › Local model (`model.url`) | `https://huggingface.co/Qwen/Qwen3-4B-GGUF/resolve/main/Qwen3-4B-Q4_K_M.gguf` | The local model's download address: a `.gguf` file over https (plain http only on this machine). A token in it (`https://user:token@host/…`) is sent as a header and never shown. The file keeps its name under `models/`. Downloaded as it is set; the old model is used until the new one is there. |
+| Memory › Local model (`model.url`) | `https://huggingface.co/Qwen/Qwen3-4B-GGUF/resolve/main/Qwen3-4B-Q4_K_M.gguf` | The local model's download address: a `.gguf` file over https (plain http only on this machine). A token in it (`https://user:token@host/…`) is sent as a header and never shown. The file keeps its name under `models/`. Downloaded before the setting changes: the old model is used until the new one is there, and a failed download changes nothing. |
 | Projects › New ones go in (`projects.home`) | `~` | Where new projects are created. |
 | Shell › Network (`shell.network`) | `on` | `off` keeps the sandboxed shell to this machine: loopback and local sockets only. |
 | Shell › Sandbox (`shell.sandbox`) | `on` | The agent's shell in the macOS sandbox ([Safety](https://github.com/sumododda/sumo-agents/wiki/Safety)). Read when a chat or job starts. |
@@ -138,8 +143,10 @@ and `model.file` make `model.url`. Four are fixed now: the memory block holds 80
 scratch folder idle 14 days is deleted (`scratch.days`), a worker's failed first attempt is always retried one step
 up (`jobs.escalate`), and a message asking for a fix, feature or review always loads its guide (`guides.auto`).
 
-**API models.** Jobs and the chat can use `haiku`, `sonnet`, `opus` and `fable`. Each has an on/off switch on
-this machine. In US dollars per million tokens, as the ledger prices them:
+**API models.** Jobs and the chat can use `haiku`, `sonnet`, `opus` and `fable`, and with `CURSOR_API_KEY`
+Cursor's `composer` and `grok`, run through the Cursor SDK at their standard variants, never Fast. The memory pass,
+the advisor, compaction and hand-offs stay on Claude's. Each model has an on/off switch on this machine. In US dollars
+per million tokens, as the ledger prices them:
 
 | Name | API id | Input | Output | Cache read |
 |---|---|---|---|---|
@@ -147,15 +154,24 @@ this machine. In US dollars per million tokens, as the ledger prices them:
 | `sonnet` | `claude-sonnet-5-5` | $2 | $10 | $0.10 |
 | `opus` | `claude-opus-5-5` | $4 | $20 | $0.20 |
 | `fable` | `claude-fable-5-1` | $10 | $50 | $0.25 |
+| `composer` | `composer-2.5` | $0.50 | $2.50 | $0.20 |
+| `grok` | `grok-4.7` | $2 | $6 | $0.50 |
 
 Haiku has a second rate card for a prompt over 100K tokens, cache reads included: $0.50 in, $2.50 out, $0.05
-a cache read. Writing the cache costs 1.25× input on every model. A reply Opus, Sonnet or Fable declines may
+a cache read. Writing the cache costs 1.25× input on every model. Cursor's paid plans draw its models from a pool
+first; the ledger prices them at list rates all the same, so a job is never priced below what it could cost. A reply Opus, Sonnet or Fable declines may
 be answered by the API on another model (`fallbacks`, on an API key and a Claude Code token alike); the ledger prices the
 model that answered.
 
 On the settings page, **API models** has a switch for each, and **Discover** asks the API again which ones this
-credential can use. A model something uses (the chat's model, the jobs' smallest, the memory pass's) is not turned
-off under it: the page says which to change first. `sumo models` lists each model: on or off, its API id, and why.
+credential can use, and fetches the [scorecard](https://github.com/sumododda/sumo-agents/wiki/Jobs#the-scorecard)
+routing reads. With `CURSOR_API_KEY` exported it asks Cursor too, and switches on the Cursor models it lists:
+`composer` (Composer 2.5) and `grok` (Grok 4.7), off until then; one you turned off by hand stays off. Cursor's list
+does not say what your plan covers: a model your plan leaves out is found here, and refused when it runs. The key
+is kept from the model's shell and from MCP servers, and redacted by its value, as Sumo's own credentials are; a
+shell without it is offered none of Cursor's models. A model something uses (the chat's model, the jobs' smallest, the memory pass's) is not turned
+off under it: the page says which to change first. `sumo models` lists each model: on or off, its API id, and why,
+then the scorecard.
 
 `sumo setup` checks once (`GET /v1/models/<id>` per model) and turns off the ones your credential lacks.
 `discover` re-checks but leaves models you turned off by hand off. A failed check changes nothing. A model
@@ -166,8 +182,10 @@ won't run a job that was routed to it earlier. `sumo doctor` fails if no model i
 
 - `SUMO_AGENTS_HOME`: use a directory other than `~/.sumo-agents` (e.g. a second profile).
 - `SUMO_AGENTS_CHECK_TIMEOUT_MS`: time limit per project check (default 9 minutes).
-- `NO_COLOR`: set to anything but empty, turns colour off everywhere, the chat screen included. A
-  `FORCE_COLOR` you set wins.
+- `NO_COLOR`: set to anything but empty, turns colour off everywhere, the chat screen and the settings page
+  included; a cursor stays in reverse video, which is not colour. A `FORCE_COLOR` you set wins.
 - `ANTHROPIC_AUTH_TOKEN`: a bearer token, used when neither `ANTHROPIC_API_KEY` nor `CLAUDE_CODE_OAUTH_TOKEN`
   is set; with `ANTHROPIC_BASE_URL`, for a gateway in front of the API. Like the other two, it never reaches
   the agent's shell.
+- `CURSOR_API_KEY`: Cursor's models, for chats and jobs, once Discover has found them. It never reaches the agent's
+  shell either.

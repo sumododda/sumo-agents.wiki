@@ -47,7 +47,8 @@ at a time, a few conversations a pass, and does what is due:
   code block or quoted with `>`, anything but the first and last line of a message of three lines or more (the
   middle is usually a paste), a request for work ("fix the login bug", "make the button blue"), and a bare
   agreement ("ok do that"). A condition makes a request a rule again ("run the tests before pushing"). What you
-  forgot or rejected is not filed again from the same conversation; say it again later and it is yours again.
+  forgot or rejected is not filed again from the same conversation; say it again later and it is yours again. Only
+  your letting go keeps a statement out: one a rebuild let go can be filed again.
 - **A fact that changed.** A new statement that looks like a memory already there ("slate uses pnpm", then "slate
   uses bun") is put to the local model as a pair: the same thing is not filed twice, a replacement retires the old
   one (history kept), a conflict is raised for you. The pass never replaces a memory you wrote yourself: both
@@ -64,19 +65,23 @@ at a time, a few conversations a pass, and does what is due:
 **When it fails, it says so.**
 
 - *A hook that cannot write* (a busy database, any error) puts the event in a spool, `~/.sumo-agents/spool/`, and
-  the next event that gets through replays it. A line that fails three times is set aside, kept and counted.
+  the next event that gets through replays it. A line that fails three times is set aside, kept and counted; one
+  set aside while the spool is being read is never lost.
 - *A pass is written down before it runs.* A batch that fails three times is read in halves, down to the one turn
   that cannot be read, which is set aside so the rest are filed. Three failed passes in a row, or more than half
-  of what an extractor filed forgotten or rejected within 30 days, pause filing; `sumo memory run` reads again by
-  hand, and a changed prompt or model starts afresh.
+  of what an extractor filed forgotten or rejected within 30 days, pause filing (a memory you reword on the page is
+  one you kept, not one thrown out); the session's block says so, `sumo memory run` reads again by hand, and a
+  changed prompt or model starts afresh.
+- *One pass at a time.* A lock left by a pass that ended is taken over by the next. `sumo memory run` exits 1 when
+  another pass holds it, and `sumo memory check` fails on a lock held over half an hour, naming the process.
 - *Not being heard is a failure; silence is not.* When sumo commands are run from Claude Code and no turn has
   come from it for a day (its hook lines are gone), `sumo memory status`, `sumo memory check` and `sumo doctor`
   fail, the session's block says so, and the command itself says it once a day. Being away, however long, is
   never a failure. `sumo help hooks` prints the lines to add to Claude Code's settings; Sumo never edits them, and
   memory is never drawn from Claude Code's transcript files — the reply arrives in the hook's own event.
 - *The local model down:* the pass retries on the cheapest API model that is on, if a credential is set — two
-  calls at most in a pass nobody asked for — and the block and the status say the fallback was used. With no
-  model at all, the journal and search keep working.
+  calls at most in a pass nobody asked for — and the block and the status say the fallback was used. Every call to
+  a hosted model is in the ledger (`sumo cost`). With no model at all, the journal and search keep working.
 
 **Where memories come from.** Rules and preferences come only from your words, quoted. Two other kinds are
 saved and labelled as such: *facts scanned* from a project's own files (stack, commands), and *gotchas*
@@ -155,6 +160,7 @@ Anthropic credential this shell does not have.
 - The memory pass runs one at a time and only marks the turns it actually read, so a message that arrives
   mid-pass stays pending.
 - From the model's shell, `--purge`, `sumo memory rebuild` (without `--dry-run`), `sumo memory check --fix`,
-  `sumo memory eval` and the memory page are refused: they are yours to run.
+  `sumo memory eval` and the memory page are refused: they are yours to run. A `--dry-run` from there reads only the
+  newest five conversations (unless `--limit` says), and never on a hosted model.
 - In `sumo memory`, unsaved edits survive filtering, scope changes and a refused save. Saving or Cancel
   clears the draft; reloading or closing the page loses it.

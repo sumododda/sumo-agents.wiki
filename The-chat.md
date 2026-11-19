@@ -12,13 +12,15 @@ Run `sumo chat` and talk. Started inside a registered project, the chat works th
 | `/new`, `/clear` | Start a fresh session. The old one scrolls up; it is not wiped. Refused while a background job is at work. |
 | `/handoff` | The model writes a hand-off of this session, and a fresh one starts from it (see [below](#context-and-sessions)). |
 | `/resume [id]` | Without an id, list saved sessions (newest first, heavy ones marked) and say how to open one. With one, reopen it and redraw its last five turns; that is refused while a background job is at work. |
-| `/undo` | Put back the files the editor changed in the last turn that changed any; again for the turn before. Every file is checked against what the editor last wrote first: one changed since (by you, or the shell) keeps the whole turn and is named. An undo cut off halfway goes on from there. Changes made through the shell are not tracked. |
+| `/undo` | Put back the files the editor changed in the last turn that changed any; again for the turn before. Every file is checked first against what the editor last wrote, by what it holds: one changed since (by you, the shell, a formatter) keeps the whole turn and is named. Put it back and `/undo` again, or just `/undo` again: that lets the turn go, keeps your file as it is, and reaches the turn before. A file rewritten in place with the same content (`sed -i`, an editor's safe save) is no change. An undo cut off halfway goes on from there. Changes made through the shell are not tracked. |
 | `/copy` · `/copy code` · `/copy 2` | Copy the last reply, or its last code block, to the clipboard exactly as written. A number goes further back. |
-| `/context` | How full the context is, and what the session has cost: tokens and dollars by model. |
+| `/context` | How full the context is, and what the session has done and cost: its turns and tool calls, on any model, then tokens and dollars by model. Piped too. |
 | `/export [path]` | Write the conversation to a Markdown file: the path given, or `~/.sumo-agents/exports/`. |
 | `/thinking on` · `off` | Show or hide the model's thinking under the working line. |
 | `/memory` | Open the memory in your browser. To tidy it now, ask: the model runs `sumo memory run --tidy` and says what it raised. |
 | `/mcp` | List MCP servers, their tools and what may run unasked. |
+| `/model composer` · `/model grok high` | [Cursor's models](https://github.com/sumododda/sumo-agents/wiki/Jobs#cursors-models) run the chat too, once Discover has switched them on, with `CURSOR_API_KEY` in the shell sumo started from: Sumo's tools, approvals and `/undo`, Cursor's web search, which Sumo cannot see, so the session is taken to have read the web. `/model` and auto move the chat between Claude and Cursor at any turn. What a turn on Cursor did joins the conversation as on Claude — each call and what came back, then the reply — so Claude knows it after a switch. A turn on Cursor is told what was said since its last, in words, without images or thinking, by the same Cursor agent, also after the chat moves into a project; pictures you paste go with your message. `/handoff` from Cursor is written by Sonnet. Without the key they are not offered, and asking for one says why. |
+| `/scorecard` | Fetch the [scorecard](https://github.com/sumododda/sumo-agents/wiki/Jobs#the-scorecard) routing reads again, as Discover does, and show each source as a step: every request with its status, size and time, the rows kept and left out and why, where it placed Sumo's routes, and a retry when a source fails. Then the saved scores as a table. Nothing of it goes to the model. |
 | `/stop [job]` | Stop a background job (e.g. `/stop j43`). |
 | `! <command>` | Run a shell command yourself, including ones the agent is refused. The model sees its output. |
 | `/help` | The commands and the keys most reached for, a row each with a few words beside it. |
@@ -72,7 +74,7 @@ with what came back under `⎿`, your messages behind an orange bar, a rounded b
 in a yellow frame.
 
 ```
-█▀▀ █ █ █▀▄▀█ █▀█   sonnet · low  sumo 0.7.0
+█▀▀ █ █ █▀▄▀█ █▀█   sonnet · low  sumo 0.8.0
 ▄▄█ █▄█ █ ▀ █ █▄█   shop-api (main) · ~/code/shop-api
 
 ┃ the cart total is wrong when a coupon is applied — fix it and add a test
@@ -101,7 +103,7 @@ in a yellow frame.
   sonnet · low · 11k context · $0.06   shop-api (main)    / commands · ? keys
 ```
 
-- **The header:** the route and the version (`sumo 0.7.0`) beside the name, and under them the project the tools
+- **The header:** the route and the version (`sumo 0.8.0`) beside the name, and under them the project the tools
   work in with its branch, then the folder it is. Opened in a folder that is not a project, that is scratch, and the
   header says so: `sumo project add .` there makes the folder a project. Until something is said, a faint line under
   it suggests what to try, and the box says `Ask anything`; the keys are in the row under the box.
@@ -226,4 +228,5 @@ is measurable from tens of thousands of tokens. **A new task deserves a new sess
   saved session has secrets redacted and images removed. `/resume` sends the words and calls only.
 
 Sessions are saved after every turn, with secrets redacted and images removed. A session open in another
-terminal can't be resumed.
+terminal can't be resumed. `/resume` lists a saved session only when the journal knows its conversation, newest by
+the last thing said in it: the model's shell cannot write the saved sessions, nor plant one to be picked up.

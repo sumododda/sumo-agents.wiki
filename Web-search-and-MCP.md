@@ -13,6 +13,9 @@ fetches as `Fetch(…)` with size, and cited pages are listed under the reply.
   page is roughly 30k tokens of context, so research across many pages belongs in a scout.
 - Pages are cut at ~20k tokens; PDFs come whole. No cap on searches per reply.
 - Both tools are called directly, because the newer code-filtered variant is refused on a Claude Code token.
+- **On Cursor's models** the search and fetch are Cursor's own, run on its servers, and kept whatever the job's
+  role. Sumo never sees what they return, so a chat or job on Cursor is taken to have read the web from its
+  start: a trap it files waits for you (see [Jobs](https://github.com/sumododda/sumo-agents/wiki/Jobs#cursors-models)).
 
 ## MCP servers
 
@@ -23,7 +26,8 @@ allow lists, and renamed `mcp.json.imported`.
 
 - **+ add a server**: paste a command (`npx -y @azure-devops/mcp <your-org>`) or an address (`https://host/mcp`);
   the name is read from it. Then a login: none, Claude Code's (below), or a header (`Authorization: Bearer ${TOKEN}`)
-  or variables (`TICKETS_TOKEN=${TICKETS_TOKEN}`) that name the token.
+  or variables (`TICKETS_TOKEN=${TICKETS_TOKEN}`) that name the token; a plain value such as `LOG_LEVEL=info` is
+  taken as it is.
 - **Bring them in from Claude Code**: the servers Claude Code knows, its own and this project's, read from
   `~/.claude.json` and never written, picked with space. One whose header or environment holds a token itself is
   listed but not brought in.
@@ -37,8 +41,9 @@ sumo mcp tools <name>   # one server's tools
 
 **Secrets.** `${NAME}` is filled from your shell when the server starts, so Sumo never keeps a token; a header or
 variable typed with one in it is refused. An
-unset name refuses that server with the reason. A stdio server inherits your environment (minus Sumo's own
-credential) plus the variables given, and gets Sumo's `node` first on `PATH` so `npx` is found. Use full paths:
+unset name refuses that server with the reason, and so does a name of Sumo's own credentials (`ANTHROPIC_API_KEY`,
+`CLAUDE_CODE_OAUTH_TOKEN`, `ANTHROPIC_AUTH_TOKEN`, `CURSOR_API_KEY`): export the server's token under a name of its
+own. A stdio server inherits your environment (minus those credentials) plus the variables given, and gets Sumo's `node` first on `PATH` so `npx` is found. Use full paths:
 servers start in Sumo's working directory. An address must be `https://`; plain `http://` is taken only for
 `127.0.0.1` and `localhost`. A server that answers with a redirect is refused, not followed: the headers you
 gave it, and the call itself, would be carried to wherever it points.
@@ -61,7 +66,8 @@ or one that has run out, is an error naming the `claude` command to run.
 
 **Context cost.** Tools are deferred behind Anthropic's tool search: no schema enters the context until the
 model searches for it, so 40 unused tools cost nothing per turn and the cache is untouched. The system prompt
-only names each server and its tool count. The chat and all jobs get the same tools.
+only names each server and its tool count. The chat and all jobs get the same tools. On Cursor's models, which
+have no tool search, each tool is offered with its schema, and every call goes through the same allow list.
 
 **Permissions.** Every call is checked against an allow list. An unlisted tool asks on the chat's screen, with
 the call's whole input (a very long one is cut, and says so): `y` once, `a` always (kept for later chats), `n`
