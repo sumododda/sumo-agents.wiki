@@ -43,7 +43,7 @@ sumo setup --bin-dir <dir>        # where to link `sumo` (or --no-link to skip l
 
 ```sh
 npm update -g sumo-agents   # the newest release
-sumo --version              # which sumo is running (sumo doctor's first line: the version, or a clone's commit)
+sumo version                # which sumo is running (sumo doctor's first line: the version, or a clone's commit)
 ```
 
 Every release is published from a commit on `main` by the repository's own workflow, when the maintainer publishes a GitHub Release, with provenance. The database
