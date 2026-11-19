@@ -7,8 +7,8 @@ node bin/sumo.mjs setup    # point ~/.sumo-agents/bin/sumo at this clone instead
 npm run build:bin          # optional: a standalone binary in dist/sumo-agents/ (needs Bun); move the folder whole
 ```
 
-Then `sumo` runs straight from the repo, so edited code is live immediately. A push or merge to
-`main` only runs the suite. A release is a GitHub Release tagged `v` and the version in `package.json`, on a commit on `main`:
+Then `sumo` runs straight from the repo, so edited code is live immediately. Changes reach `main`
+only through a pull request, and merging one only runs the suite. A release is a GitHub Release tagged `v` and the version in `package.json`, on a commit on `main`:
 the suite runs again on it, and it is published once approved. A prerelease carries a version like `0.9.0-rc.1`
 and goes to npm's `next` tag.
 
