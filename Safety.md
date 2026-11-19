@@ -154,8 +154,9 @@ package's. Names match in any case (on a Mac's disk `.ENVRC` is `.envrc`).
 
 - **Cursor's local fetch.** On [Cursor's models](https://github.com/sumododda/sumo-agents/wiki/Jobs#cursors-models)
   the Cursor SDK keeps a fetch of its own, in sumo's process and so outside the sandbox, and the SDK gives no way to
-  turn it off: if Cursor's servers ask it for an address, it is fetched from this machine, `shell.network off` or
-  not. The rest of what the SDK brings is closed: its own file and shell tools get an empty file tree, its agents
+  turn it off: if Cursor's servers asked it for an address, it would be fetched from this machine, `shell.network off`
+  or not. Cursor's web fetch does not use it: it runs on Cursor's isolated servers. Asked to fetch `127.0.0.1`, and a
+  name that resolves to it, a server on this machine saw no request, and Cursor said its fetch cannot reach localhost. The rest of what the SDK brings is closed: its own file and shell tools get an empty file tree, its agents
   live in `~/.sumo-agents/cursor` with a `.git` that leads nowhere, so nothing of it runs git or a program from your
   PATH in your project, and Cursor is named only the tools the conversation may use.
 
