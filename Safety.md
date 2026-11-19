@@ -80,6 +80,10 @@ run the same.
   way. `sumo learn` with its steps in a quoted here-document (`<<'EOF'`) is, unless a line inside would end it early.
 - **A project is one folder of work:** `sumo project add` refuses `/`, your home or anything above it, and sumo's
   own home, and a name or alias too short or too common to mean one project ("the", "it").
+- **The scorecard is numbers a model read from the web, and nothing more.** Its writer has web search, web fetch and
+  one tool that writes `~/.sumo-agents/scorecard.json` — no shell, no files, no memory — and Sumo keeps only entries for
+  your models with numbers in them. A page that lied could steer routing among the models you have on, within each
+  job's budget; it could not run anything. The sandboxed shell cannot write the file.
 - **A trap the model learned while reading the web or an MCP server is held, and only you confirm it** — on the
   memory page or with `sumo confirm` in your own terminal; the model's `sumo confirm` is refused. What the model
   saves with `sumo add` that you never typed is held too; its `sumo confirm` of that works only once you have

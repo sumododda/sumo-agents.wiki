@@ -100,7 +100,7 @@ route: opus/medium — router: a bug whose cause is unknown; scorecard: hard, a 
 run it: sumo job run j8   (append & to carry on without waiting for it) — inside the chat: delegate with job j8
 ```
 
-Without a scorecard — none fetched yet, or one fetched before the catalog moved a model on — the router names the
+Without a scorecard — none written yet, or one written before the catalog moved a model on — the router names the
 route itself by a fixed rule over Claude's models alone: Haiku for mechanical, Sonnet for routine, Opus for hard,
 Fable for novel, effort by how much code it touches, one step more when risky. The rule it is told names only models
 it may pick: one switched off, or below the jobs' smallest, gives its kinds to the nearest one up that is on (with
@@ -138,8 +138,16 @@ stop (its budget, its time, Esc) left it open, `needs_input` while it waits on y
 
 ### The scorecard
 
-Discover, on the settings page, and the first `sumo setup` fetch three published benchmarks and save them.
-None needs a key, and no model reads them: code does.
+`/scorecard`, in the chat, writes it. The strongest Claude model you have on, at its highest effort, is given web search,
+web fetch and one tool of Sumo's, `write_scorecard`, and nothing else: no shell, no files, no memory. It reads the
+benchmarks below first, others only for models they leave out, and writes each source's own numbers for your models —
+the six of the ruler and every model switched on — to `~/.sumo-agents/scorecard.json`, with the name each source used
+for the row. Which of a vendor's names means which of your models is the model's to judge, so no maker's or benchmark's
+spelling is written in Sumo's code. Sumo checks every entry: a name that isn't one of yours, an effort it has no word for,
+a score that isn't a number. A call with any of them is refused with every problem listed and writes nothing, so the
+model fixes it and calls again; one that passes replaces the file whole. One writing may spend $5 and run 20 minutes,
+and Esc stops it; stopped, or ended without writing, the file saved before is kept. Nothing else writes it — not
+Discover, not `sumo setup` — and the sandboxed shell can't. You can open it, and edit it: what Sumo can't use is passed over.
 
 | Source | What it scores | Per |
 |---|---|---|
@@ -152,8 +160,8 @@ one ruler, the six models Sumo names — `haiku`, `sonnet`, `opus`, `fable`, `co
 and 1 the highest; any other model is placed where its score falls between theirs, so the dozens Discover adds never
 move a place, and the bars below stay where they were set. A route's score is the mean over the sources that list
 the model. A model switched off is left off the scorecard — `sumo models` and `/scorecard` don't show it, routing
-doesn't weigh it — and is back, from what was fetched, when switched on. An effort a source skips borrows its nearest, so a source that ranks only some efforts never lifts
-the ones it leaves out. A source that can't be read keeps its last copy.
+doesn't weigh it — and is back, from what was written, when switched on. An effort a source skips borrows its nearest, so a source that ranks only some efforts never lifts
+the ones it leaves out. A source that scores fewer than two of the six places nothing.
 
 Code then takes the cheapest route whose score clears the bar for the kind: mechanical 0, routine 0.3, hard 0.55,
 novel 0.75. It looks only at the effort the job's size asks for or above (low for one spot, medium for a few files,
@@ -175,8 +183,9 @@ at the model's list prices. A job that failed before anything was billed is not 
 prices a worker's route. One pick compares one kind of price: every route at what a job costs here, or, with no job
 in the ledger yet, every route at what a benchmark task costs.
 
-`sumo models` prints the scores under the models; `/scorecard` in the chat fetches them again and shows every step. A source
-that fails is tried once more before its last copy is kept. On the Nov 18 2026 scores, the bars give the old rule's
+`sumo models` prints the scores under the models; `/scorecard` shows each search, page and write as it happens, then what
+the model said and the table. `node probes/scorecard.mjs` writes one live in a copy of your home, leaving yours alone
+(`--keep` copies it over). On the Nov 18 2026 scores, the bars give the old rule's
 routes back for mechanical, routine and hard work, and send novel work to Opus, which scores above the
 catalog's Fable 5.1. Claude's models win every kind of work on score and price: Composer scores lowest of all and Grok
 below Sonnet, so they clear only the mechanical bar, where Haiku costs less. Cursor's are picked once your own jobs

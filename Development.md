@@ -135,7 +135,7 @@ src/
   projects.mjs         the project registry · scan.mjs, card.mjs what a project declares, as a card
   jobs.mjs             jobs · jobtools.mjs the tools a job gets · verify.mjs the checks behind DONE
   worktree.mjs         a second worker's own git worktree, and bringing its change back
-  route.mjs            routing for jobs and `auto` chat turns, and per-route stats · scorecard.mjs the benchmarks it reads
+  route.mjs            routing for jobs and `auto` chat turns, and per-route stats · scorecard.mjs the scorecard a model writes, checked and placed
   cursor.mjs           a conversation on a Cursor model, through the Cursor SDK, answered by Sumo's tools
   cost.mjs             `sumo cost`: the ledger by kind and model, and why the cache was written again
   local-server.mjs     the llama-server behind the router and the memory pass · model.mjs calls to it and the API, and the prices

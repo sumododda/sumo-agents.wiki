@@ -20,8 +20,8 @@ sumo chat                   # start talking
 To work on Sumo itself, run it from a clone instead (see [Development](https://github.com/sumododda/sumo-agents/wiki/Development)).
 
 `sumo setup` asks nothing. It downloads the local model, 2.5 GB, from Hugging Face to `~/.sumo-agents/models/`,
-and skips it if already there; the first time, it also fetches the
-[scorecard](https://github.com/sumododda/sumo-agents/wiki/Jobs#the-scorecard) routing reads. To fetch the model
+and skips it if already there. It writes no [scorecard](https://github.com/sumododda/sumo-agents/wiki/Jobs#the-scorecard):
+that is a model's work, paid for, and only `/scorecard` asks for it; until then routing goes by its rule. To fetch the model
 from somewhere else, such as a mirror or an Artifactory remote, set **Memory › Local model** on the settings page
 (`sumo config`): it is downloaded first, and used once it is here.
 
@@ -160,7 +160,7 @@ million tokens, Sumo's own price list:
 | `composer` | `composer-2.5` | $0.50 | $2.50 | $0.20 |
 | `grok` | `grok-4.7` | $2 | $6 | $0.50 |
 
-Every other model is priced at the list price modelgrep publishes, fetched with the scorecard; a cache read it
+Every other model is priced at the list price modelgrep publishes, fetched by Discover; a cache read it
 lists no price for costs as much as input. A model with neither shows `no price known` in `sumo models`: it runs only
 when picked by name, is never routed to, and a job's budget cannot hold it.
 
@@ -177,8 +177,8 @@ plan leaves most models out — so each listed model is tried once with a one-wo
 with (eight at a time; a few seconds, a few cents). One that answers is switched on, unless you turned it off by hand;
 one refused stays off with the reason; one the connection failed for is left as it was. A Claude model older than Opus
 4.6 is listed and off: Sumo's requests need adaptive thinking and an effort, which it lacks. Cursor's models are off
-until Discover runs. Then it fetches the [scorecard](https://github.com/sumododda/sumo-agents/wiki/Jobs#the-scorecard)
-routing reads, for the models just listed. The key
+until Discover runs. Then it fetches modelgrep's list prices for the models just listed; the
+[scorecard](https://github.com/sumododda/sumo-agents/wiki/Jobs#the-scorecard) is `/scorecard`'s to write. The key
 is kept from the model's shell and from MCP servers, and redacted by its value, as Sumo's own credentials are; a
 shell without it is offered none of Cursor's models. A model something uses (the chat's model, the jobs' smallest, the memory pass's) is not turned
 off under it: the page says which to change first. `sumo models` lists each model: on or off, its API id, and why,
