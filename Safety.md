@@ -47,20 +47,31 @@ Checked in plain code before anything runs. No memory or model is consulted.
 On macOS the agent's shell, and the project's checks a job runs, run in a Seatbelt sandbox
 (`/usr/bin/sandbox-exec`). Reads and the network stay open. Writes are held to:
 
-- the project, and the git directory it commits to;
+- the project (or the scratch chore, or the job's worktree), and the git directory it commits to;
 - the temporary folders;
-- Sumo's home (`~/.sumo-agents`) — its scratch, job folders and logs, but never sumo's own state: the memory
-  database, `mcp.json`, `bin`, `models`, `eval.env`, the `spool` (its lines are replayed into the journal as what
-  you said), the memory pass's locks (one naming a process that never ends would stop filing without a word) and
-  the saved sessions (`/resume` picks them up as the conversation itself) stay read-only to the shell, each by its
-  path, before it exists too;
 - the tool caches that exist (`~/.npm`, `~/Library/Caches`, `~/.cache`, `~/.cargo/registry`, `~/.gradle/caches`, …);
 - anything you opened for the session at the [editor's question](#outside-the-project).
 
-Inside those, git's hooks and config (and the hooks folder `core.hooksPath` names, such as husky's) stay
-read-only, and so do the [guarded files](#guarded-files), whether they exist yet or not: git and your shell run
-them later, outside the sandbox, and a `.envrc` the shell created would be run the same.
+**Never Sumo's home** (`~/.sumo-agents`): sumo reads back what is there as its own — an `/undo` record it writes
+into a file, a saved session `/resume` loads as your words, a memory-pass lock that would stop filing without a
+word, a backup a restore puts back. The `sumo` commands the shell runs write there as sumo, outside the sandbox.
+Sumo's own files — the memory database, `mcp.json`, `bin`, `models`, `eval.env`, the `spool`, the pass's locks,
+`logs` (saved sessions and `/undo` records among them), `backups` and `history` — stay read-only by their paths,
+before they exist too, even where the home sits in a place the shell may write (under `/tmp`, say). That a job read
+the web or an MCP server is kept in the database, not in its folder. A saved session is picked up only when the
+journal knows it.
 
+Inside those places, git's hooks and config (and the hooks folder `core.hooksPath` names, such as husky's) stay
+read-only, and so do the [guarded files](#guarded-files), whether they exist yet or not and wherever a link inside
+the project leads: git and your shell run them later, outside the sandbox, and a `.envrc` the shell created would be
+run the same.
+
+- **The shell makes no repository.** Git runs a repository's config and hooks later, outside the sandbox — your
+  prompt's `git status`, an editor scanning the folder — so a `.git` below the project, and the config and hooks of
+  the project's own `.git`, are read-only whether they exist or not: no nested repository, and no `git init` (which a
+  template can fill) in a project that has none. It is put to you as any write the sandbox blocked (a job's too,
+  while the chat runs it), and refused with nobody to ask (`sumo job run` in a terminal). Sumo's own git never
+  runs an fsmonitor, a hook or a submodule's config, wherever they came from.
 - **A plain `sumo` command the model runs is run as sumo itself,** outside the sandbox: `sumo search …`,
   `sumo add …`, `sumo memory run`, `sumo job show 3`. Plain means words alone — no `$`, pipe, redirect, glob or
   `;`. There the CLI's own rules hold: settings, MCP servers and models are refused from the model's shell, and a
@@ -103,7 +114,8 @@ file anywhere else is put to you as the change itself (`Change this file outside
   name. A link that points somewhere else is asked about, naming its target. Where the change lands is decided
   once, at the checks: the file is opened there without following a link at its last name, only if it is the file
   that was checked, and read and written through that one opening, so a file swapped for a link while the editor
-  works cannot have the change written through it. A FIFO, a device or a socket is refused at once, never opened.
+  works cannot have the change written through it. `/undo` keeps that same file, never looked up again, so its
+  record cannot be pointed elsewhere either. A FIFO, a device or a socket is refused at once, never opened.
 - A file with another name elsewhere (a hard link) is asked about each time, like a guarded file: a change to
   it changes the other too. One reached through a link is asked about the same way.
 - `d` is never offered for your home, anything above it, or `/`. A file directly in your home can be opened
@@ -127,7 +139,7 @@ runs, your editor, a program that trusts a key. Changing one changes what runs n
   login), `.local/bin` and `bin`, `.vimrc`, `.config/nvim`, `.config/fish`, `.tmux.conf`
 - Any folder on your `PATH`: a program put there runs whenever its name is typed
 - Any repository's `.git` folder, and Sumo's own files: the memory database (settings and MCP servers too), `mcp.json`,
-  `bin`, `models`, `eval.env`, `spool`, the memory pass's locks, the saved sessions
+  `bin`, `models`, `eval.env`, `spool`, the memory pass's locks, `logs`, `backups`, `history`
 
 The named ones count only directly under the project or your home: a `.vscode` deep in a package is the
 package's. Names match in any case (on a Mac's disk `.ENVRC` is `.envrc`).
@@ -137,6 +149,15 @@ package's. Names match in any case (on a Mac's disk `.ENVRC` is `.envrc`).
 - The editor asks each time: `Change this guarded file?`, with why it is guarded. `y` once, `n` or `r` no. Never
   for the session.
 - The project's git hooks and config are never changed by the editor at all.
+
+### Known gaps
+
+- **Cursor's local fetch.** On [Cursor's models](https://github.com/sumododda/sumo-agents/wiki/Jobs#cursors-models)
+  the Cursor SDK keeps a fetch of its own, in sumo's process and so outside the sandbox, and the SDK gives no way to
+  turn it off: if Cursor's servers ask it for an address, it is fetched from this machine, `shell.network off` or
+  not. The rest of what the SDK brings is closed: its own file and shell tools get an empty file tree, its agents
+  live in `~/.sumo-agents/cursor` with a `.git` that leads nowhere, so nothing of it runs git or a program from your
+  PATH in your project, and Cursor is named only the tools the conversation may use.
 
 ### Enforced vs. requested
 
@@ -152,7 +173,7 @@ request in a prompt.
 | A chat turn whose editor edits landed, with no declared check run since, is held once | The nudge to start a new session; following a loaded guide |
 | No route, no job | Shell commands staying inside the project where there is no sandbox (off macOS, or `shell.sandbox off`) |
 | Matched destructive and secret-reading commands refused | Treating a web page, a file, an MCP result or a job's report as data, not instructions |
-| On macOS, the shell's writes held to the project, temp, Sumo's home and tool caches; git's hooks and config and guarded files read-only | |
+| On macOS, the shell's writes held to the project, temp and tool caches, never Sumo's home; git's hooks and config, a repository it would make, and guarded files read-only | |
 | The editor's changes outside the project and to guarded files asked first; secret files never shown | |
 | Sumo's credentials (Anthropic's, Cursor's) withheld from the agent's commands and MCP servers, and redacted by their value; env dumps refused; secrets redacted | |
 | The model's shell refused the MCP allow list, the models, the configuration, and erasing, rebuilding or mending memory; a job refused every memory write | |

@@ -181,10 +181,13 @@ With `CURSOR_API_KEY` exported and Discover run, `composer` (Composer 2.5) and `
 job is routed on, above Haiku: `haiku · composer · grok · sonnet · opus · fable` (`jobs.floor` cuts it there). The
 scorecard weighs them with Claude's; without one, the rule names Claude's alone. A job on one runs through the Cursor
 SDK, at the model's standard variant, never Fast: Cursor runs the loop, and Sumo's tools answer it — the shell, the
-editor, the job's tools, the MCP servers — through the same gate, guard and sandbox, one call at a time. The agent
-keeps none of Cursor's own tools but its web search and fetch, whatever its role, and Sumo never sees what they
-return, so the job is taken to have read the web. It has no advisor. Sumo's instructions and today's date go in its
-first message. Each request is priced at Cursor's list rates for the standard variant (Composer $0.50/$2.50, Grok
+editor, the job's tools, the MCP servers — through the same gate, guard and sandbox, one call at a time. Of Cursor's
+own tools the agent keeps only web search and fetch, and only where Claude has them: a scout does, a worker or a
+reviewer does not. Sumo never sees what they return, so a scout on Cursor is taken to have read the web. It has no
+advisor. Its agents live in a folder of Sumo's own, `~/.sumo-agents/cursor`, so nothing of the SDK runs git or a
+program from your PATH in your project; one Cursor no longer has is replaced by a new one told the whole
+conversation. Sumo's instructions and today's date go in its first message. Each request is priced at Cursor's
+list rates for the standard variant (Composer $0.50/$2.50, Grok
 $2/$6 per million tokens in/out), and the budget, the time limit and the request limit are held after each. It is
 warned near them, stopped for a repeated call, a loop or declined calls, and reads what you tell it, as a job on
 Claude is; when its run ends, a call still at work is cut off and answered, so nothing it started outlives it.

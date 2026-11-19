@@ -13,9 +13,9 @@ fetches as `Fetch(…)` with size, and cited pages are listed under the reply.
   page is roughly 30k tokens of context, so research across many pages belongs in a scout.
 - Pages are cut at ~20k tokens; PDFs come whole. No cap on searches per reply.
 - Both tools are called directly, because the newer code-filtered variant is refused on a Claude Code token.
-- **On Cursor's models** the search and fetch are Cursor's own, run on its servers, and kept whatever the job's
-  role. Sumo never sees what they return, so a chat or job on Cursor is taken to have read the web from its
-  start: a trap it files waits for you (see [Jobs](https://github.com/sumododda/sumo-agents/wiki/Jobs#cursors-models)).
+- **On Cursor's models** the search and fetch are Cursor's own, run on its servers, and given only where Claude
+  has them: the chat and scouts, never workers or reviewers. Sumo never sees what they return, so a chat or scout on
+  Cursor is taken to have read the web from its start: a trap it files waits for you (see [Jobs](https://github.com/sumododda/sumo-agents/wiki/Jobs#cursors-models)).
 
 ## MCP servers
 
