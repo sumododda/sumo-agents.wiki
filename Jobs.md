@@ -102,7 +102,9 @@ run it: sumo job run j8   (append & to carry on without waiting for it) — insi
 
 Without a scorecard — none fetched yet, or one fetched before the catalog moved a model on — the router names the
 route itself by a fixed rule over Claude's models alone: Haiku for mechanical, Sonnet for routine, Opus for hard,
-Fable for novel, effort by how much code it touches, one step more when risky. It is then shown the project's
+Fable for novel, effort by how much code it touches, one step more when risky. The rule it is told names only models
+it may pick: one switched off, or below the jobs' smallest, gives its kinds to the nearest one up that is on (with
+Fable off it reads "opus for hard and novel"), and its answer is held to them. It is then shown the project's
 history and the models it may pick.
 
 An open job is said as it is: `not started` until a run takes it, `running` while one holds it, `stopped` when a
@@ -129,9 +131,10 @@ stop (its budget, its time, Esc) left it open, `needs_input` while it waits on y
   that one again. Without a scorecard the router is also told what the previous attempt ran on and how it ended.
 - **Effort is real.** It is sent as `output_config.effort`, and the ledger records which model actually
   answered each request.
-- Models: `haiku`, `sonnet`, `opus`, `fable`, and [Cursor's](#cursors-models) `composer` and `grok` (only those
-  [switched on](https://github.com/sumododda/sumo-agents/wiki/Install#configuration)). Effort: `low`,
-  `medium`, `high`, `xhigh`, `max`.
+- Models: every one [switched on](https://github.com/sumododda/sumo-agents/wiki/Install#configuration) that has
+  a price — Claude's four, the other Claude models Discover found, and [Cursor's](#cursors-models) — cheapest first, the
+  ladder `jobs.floor` cuts. Effort: `low`, `medium`, `high`, `xhigh`, `max`; a model that lacks one is asked at the
+  nearest below.
 
 ### The scorecard
 
@@ -144,17 +147,21 @@ None needs a key, and no model reads them: code does.
 | [LMArena's agent board](https://huggingface.co/datasets/lmarena-ai/leaderboard-dataset) (CC-BY-4.0) | people's votes in agent sessions | model and effort |
 | [Artificial Analysis](https://artificialanalysis.ai)'s Intelligence Index, via [modelgrep](https://modelgrep.com/api) | general intelligence | model |
 
-Each scores on its own scale, so a score is never averaged as it is. Within each source it becomes a place
-among Sumo's models, 0 the worst and 1 the best, and a route's score is the mean over the sources that list
-the model. An effort a source skips borrows its nearest, so a source that ranks only some efforts never lifts
+Each scores on its own scale, so a score is never averaged as it is. Within each source it becomes a place on
+one ruler, the six models Sumo names — `haiku`, `sonnet`, `opus`, `fable`, `composer`, `grok` — 0 the lowest of them
+and 1 the highest; any other model is placed where its score falls between theirs, so the dozens Discover adds never
+move a place, and the bars below stay where they were set. A route's score is the mean over the sources that list
+the model. A model switched off is left off the scorecard — `sumo models` and `/scorecard` don't show it, routing
+doesn't weigh it — and is back, from what was fetched, when switched on. An effort a source skips borrows its nearest, so a source that ranks only some efforts never lifts
 the ones it leaves out. A source that can't be read keeps its last copy.
 
 Code then takes the cheapest route whose score clears the bar for the kind: mechanical 0, routine 0.3, hard 0.55,
 novel 0.75. It looks only at the effort the job's size asks for or above (low for one spot, medium for a few files,
 high for many interacting parts), one step more when the work is risky, which also makes routine work hard. The
 sizes are taken in turn from the smallest, each needing what the pick one size smaller scored, so larger or risky
-work never gets a lower-scoring route than smaller work of the same kind. On equal prices the lower rung wins: the
-model lower on the ladder, then the lower effort. When nothing clears the bar, the best-scored route is taken. The
+work never gets a lower-scoring route than smaller work of the same kind. An effort the benchmarks give no cost for
+costs at most what the nearest effort above it on the same model does; a route still without a price ranks after every
+one with a price. On equal prices the lower rung wins: the model lower on the ladder, then the lower effort. When nothing clears the bar, the best-scored route is taken. The
 rules above still hold after it.
 
 ```
@@ -173,26 +180,30 @@ that fails is tried once more before its last copy is kept. On the Nov 18 2026 s
 routes back for mechanical, routine and hard work, and send novel work to Opus, which scores above the
 catalog's Fable 5.1. Claude's models win every kind of work on score and price: Composer scores lowest of all and Grok
 below Sonnet, so they clear only the mechanical bar, where Haiku costs less. Cursor's are picked once your own jobs
-show them cheaper.
+show them cheaper. With every model one login and key ran on Nov 18 2026 switched on — 12 of Claude's, 6 of Cursor's
+— every kind and size of work, for jobs and the chat, gets the same route as with the six alone.
 
 ### Cursor's models
 
-With `CURSOR_API_KEY` exported and Discover run, `composer` (Composer 2.5) and `grok` (Grok 4.7) join the ladder a
-job is routed on, above Haiku: `haiku · composer · grok · sonnet · opus · fable` (`jobs.floor` cuts it there). The
-scorecard weighs them with Claude's; without one, the rule names Claude's alone. A job on one runs through the Cursor
-SDK, at the model's standard variant, never Fast: Cursor runs the loop, and Sumo's tools answer it — the shell, the
+With `CURSOR_API_KEY` exported and Discover run, every model Cursor runs for the key joins the ladder a job is routed
+on, by its price: Composer 2.5 and Grok 4.7 as `composer` and `grok`, the others as `cursor/` and Cursor's id. Discover
+tries each model Cursor lists, since the list does not say what your plan covers; on one key on Nov 18 2026 Cursor
+listed 50 and ran 6 — Auto, Composer 2 and 2.5, Grok 4.5, 4.6 and 4.7 — and refused the rest as "not included in your
+weekly usage", at no cost. The scorecard weighs them with Claude's; without one, the rule names Claude's alone. A job
+on one runs through the Cursor SDK, at the model's standard variant, never Fast or Max mode, with Sumo's effort in the
+setting the model names for it: Cursor runs the loop, and Sumo's tools answer it — the shell, the
 editor, the job's tools, the MCP servers — through the same gate, guard and sandbox, one call at a time. Of Cursor's
 own tools the agent keeps only web search and fetch, and only where Claude has them: a scout does, a worker or a
 reviewer does not. Sumo never sees what they return, so a scout on Cursor is taken to have read the web. It has no
 advisor. Its agents live in a folder of Sumo's own, `~/.sumo-agents/cursor`, so nothing of the SDK runs git or a
 program from your PATH in your project; one Cursor no longer has is replaced by a new one told the whole
-conversation. Sumo's instructions and today's date go in its first message. Each request is priced at Cursor's
-list rates for the standard variant (Composer $0.50/$2.50, Grok
-$2/$6 per million tokens in/out), and the budget, the time limit and the request limit are held after each. It is
+conversation. Sumo's instructions and today's date go in its first message. Each request is priced at list rates
+for the standard variant (Composer $0.50/$2.50, Grok $2/$6 per million tokens in/out; the others at modelgrep's, and
+one with no price known not at all), and the budget, the time limit and the request limit are held after each. It is
 warned near them, stopped for a repeated call, a loop or declined calls, and reads what you tell it, as a job on
 Claude is; when its run ends, a call still at work is cut off and answered, so nothing it started outlives it.
 `sumo job run` of a job routed to Cursor needs `CURSOR_API_KEY` in that shell, and no Anthropic credential.
-`node probes/cursor-job.mjs [composer|grok]` runs one small job live, in a throwaway home.
+`node probes/cursor-job.mjs [composer|grok|cursor/<id>]` runs one small job live, in a throwaway home.
 
 **Retried and reviewed without asking.** Once a worker closes, `sumo job run` and the chat go on:
 

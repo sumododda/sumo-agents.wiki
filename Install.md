@@ -143,10 +143,13 @@ and `model.file` make `model.url`. Four are fixed now: the memory block holds 80
 scratch folder idle 14 days is deleted (`scratch.days`), a worker's failed first attempt is always retried one step
 up (`jobs.escalate`), and a message asking for a fix, feature or review always loads its guide (`guides.auto`).
 
-**API models.** Jobs and the chat can use `haiku`, `sonnet`, `opus` and `fable`, and with `CURSOR_API_KEY`
-Cursor's `composer` and `grok`, run through the Cursor SDK at their standard variants, never Fast. The memory pass,
-the advisor, compaction and hand-offs stay on Claude's. Each model has an on/off switch on this machine. In US dollars
-per million tokens, as the ledger prices them:
+**API models.** Jobs and the chat can use every model Discover finds: Claude's `haiku`, `sonnet`, `opus` and `fable`,
+every other model the API lists for your login by its id (`claude-opus-4-8`), and with `CURSOR_API_KEY` every model
+Cursor runs for the key — `composer` and `grok`, and the rest as `cursor/` and Cursor's id (`cursor/grok-4.6`) — through
+the Cursor SDK at their standard variants, never Fast and never Max mode. The memory pass, the advisor, compaction and
+hand-offs stay on Claude's four. Each model has an on/off switch on this machine. A model that does not take an effort
+is asked at the nearest it takes below it (Claude Opus 4.6 has no `xhigh`: it is asked at `high`). In US dollars per
+million tokens, Sumo's own price list:
 
 | Name | API id | Input | Output | Cache read |
 |---|---|---|---|---|
@@ -157,23 +160,31 @@ per million tokens, as the ledger prices them:
 | `composer` | `composer-2.5` | $0.50 | $2.50 | $0.20 |
 | `grok` | `grok-4.7` | $2 | $6 | $0.50 |
 
+Every other model is priced at the list price modelgrep publishes, fetched with the scorecard; a cache read it
+lists no price for costs as much as input. A model with neither shows `no price known` in `sumo models`: it runs only
+when picked by name, is never routed to, and a job's budget cannot hold it.
+
 Haiku has a second rate card for a prompt over 100K tokens, cache reads included: $0.50 in, $2.50 out, $0.05
 a cache read. Writing the cache costs 1.25× input on every model. Cursor's paid plans draw its models from a pool
 first; the ledger prices them at list rates all the same, so a job is never priced below what it could cost. A reply Opus, Sonnet or Fable declines may
 be answered by the API on another model (`fallbacks`, on an API key and a Claude Code token alike); the ledger prices the
 model that answered.
 
-On the settings page, **API models** has a switch for each, and **Discover** asks the API again which ones this
-credential can use, and fetches the [scorecard](https://github.com/sumododda/sumo-agents/wiki/Jobs#the-scorecard)
-routing reads. With `CURSOR_API_KEY` exported it asks Cursor too, and switches on the Cursor models it lists:
-`composer` (Composer 2.5) and `grok` (Grok 4.7), off until then; one you turned off by hand stays off. Cursor's list
-does not say what your plan covers: a model your plan leaves out is found here, and refused when it runs. The key
+On the settings page, **API models** has a switch for each, cheapest first, and **Discover** asks the API again for
+every model this credential can see (`GET /v1/models`, every page), and with `CURSOR_API_KEY` exported asks Cursor too.
+Neither list says what you may run — a Claude Code login is refused models that need a newer Claude Code, and a Cursor
+plan leaves most models out — so each listed model is tried once with a one-word question, the request a chat starts
+with (eight at a time; a few seconds, a few cents). One that answers is switched on, unless you turned it off by hand;
+one refused stays off with the reason; one the connection failed for is left as it was. A Claude model older than Opus
+4.6 is listed and off: Sumo's requests need adaptive thinking and an effort, which it lacks. Cursor's models are off
+until Discover runs. Then it fetches the [scorecard](https://github.com/sumododda/sumo-agents/wiki/Jobs#the-scorecard)
+routing reads, for the models just listed. The key
 is kept from the model's shell and from MCP servers, and redacted by its value, as Sumo's own credentials are; a
 shell without it is offered none of Cursor's models. A model something uses (the chat's model, the jobs' smallest, the memory pass's) is not turned
 off under it: the page says which to change first. `sumo models` lists each model: on or off, its API id, and why,
 then the scorecard.
 
-`sumo setup` checks once (`GET /v1/models/<id>` per model) and turns off the ones your credential lacks.
+`sumo setup` checks Anthropic's models once, the same way, and turns off the ones your credential lacks.
 `discover` re-checks but leaves models you turned off by hand off. A failed check changes nothing. A model
 that is off is hidden from the router, refused by `/model` and the settings page, never used for a retry, and
 won't run a job that was routed to it earlier. `sumo doctor` fails if no model is on or a configured one is off.

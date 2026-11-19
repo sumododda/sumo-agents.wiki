@@ -19,7 +19,7 @@ node probes/scope-accuracy.mjs haiku                               # same turns 
 node probes/memory-quality.mjs                                     # live: memory over time, nine scenarios, $0 locally
 node --disable-warning=ExperimentalWarning test/router-probes.mjs  # live: the router's grading set
 node --disable-warning=ExperimentalWarning probes/coding-eval.mjs  # live: eight small jobs, scored on what they never saw
-node probes/cursor-job.mjs [composer|grok]                         # live: one small job on Cursor, a few cents of CURSOR_API_KEY's usage
+node probes/cursor-job.mjs [composer|grok|cursor/<id>]            # live: one small job on Cursor, a few cents of CURSOR_API_KEY's usage
 ```
 
 ### The coding eval
@@ -109,7 +109,7 @@ scripts/build-bin.mjs  `npm run build:bin`: the standalone binary, built with Bu
 src/
   cli.mjs              command parsing and dispatch
   setup.mjs            setup, doctor, config defaults, the model download
-  catalog.mjs          Claude's and Cursor's models, their on/off switches and Discover
+  catalog.mjs          every model Discover lists and tries, Claude's and Cursor's, their switches, prices and order
   auth.mjs             credentials and the API client
   paths.mjs            where the home and the repo are · sqlite.mjs node:sqlite, or bun:sqlite in the binary
 
