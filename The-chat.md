@@ -7,24 +7,30 @@ Run `sumo chat` and talk. Started inside a registered project, the chat works th
 
 | Command | What it does |
 |---|---|
-| `/fix`, `/feature`, `/review` | Load that [coding guide](https://github.com/sumododda/sumo-agents/wiki/Jobs#coding-guides) for this message. |
-| `/model [model] [effort]` | Show or set the chat model, e.g. `/model opus high`, `/model haiku`, `/model auto`; it answers as the status line says the route (`opus · high`). Tab after `/model ` lists the models with what each is for, the one in use marked `(current)`, and then the efforts. A new effort on the same model keeps the cache (it is said in the conversation); a new model costs one uncached turn. |
+| `/fix`, `/feature`, `/review` | Load that [coding guide](https://github.com/sumododda/sumo-agents/wiki/Jobs#coding-guides) for this message. Alone, with no words after it, each says what it needs and sends nothing. |
+| `/model [model] [effort]` | Show or set the chat model, e.g. `/model opus high`, `/model haiku`, `/model auto`; it answers as the status line says the route (`opus · high`). Tab after `/model ` lists the models with what each is for, the one in use marked `(current)`, and then the efforts. A new effort on the same model keeps the cache (it is said in the conversation); a new model costs one uncached turn. On auto the route is held: it goes up at once and comes down only after three lower picks in a row, unless the cache has gone cold (five minutes) or the conversation is small (under 20k tokens), where a switch costs next to nothing; a turn of four words or fewer on one line is a follow-up: the router is asked, and the route may go up but never down (`kept: follow-up` on the status row; kept too if the router fails). After `/new` the first message is routed afresh. A model's name typed in a turn is not read as the task. The model is told which model and effort it runs on whenever that changes, so "which model are you?" gets a true answer. |
 | `/new`, `/clear` | Start a fresh session. The old one scrolls up; it is not wiped. Refused while a background job is at work. |
 | `/handoff` | The model writes a hand-off of this session, and a fresh one starts from it (see [below](#context-and-sessions)). |
-| `/resume [id]` | Without an id, list saved sessions (newest first, heavy ones marked) and say how to open one. With one, reopen it and redraw its last five turns; that is refused while a background job is at work. |
+| `/resume [id]` | Without an id, list saved sessions (newest first, heavy ones marked) and say how to open one. With one, reopen it and redraw its last five turns as you typed them — `/fix …` as the command, `!ls` as the line with what it printed, and no job's report as your words; that is refused while a background job is at work. |
 | `/undo` | Put back the files the editor changed in the last turn that changed any; again for the turn before. Every file is checked first against what the editor last wrote, by what it holds: one changed since (by you, the shell, a formatter) keeps the whole turn and is named. Put it back and `/undo` again, or just `/undo` again: that lets the turn go, keeps your file as it is, and reaches the turn before. A file rewritten in place with the same content (`sed -i`, an editor's safe save) is no change. An undo cut off halfway goes on from there. Changes made through the shell are not tracked. |
+| `/diff` | Every file the editor has changed in this session, drawn as edits are: a file it made by its top, one that is gone as `Delete(file) −N`, one it changed a region at a time — what went and what came there, at the line it is on now, with a line of what stayed on either side. It starts from the session's start, kept apart from the twenty turns `/undo` walks back, so a file edited in the first turn is still there in the thirtieth. A file changed by more than 1000 lines is said to be, without a count. A start that was not kept is said with the bound that kept it out: a file over 1.0 MB, or a session already holding 16.0 MB of them. A turn undone is no longer in it; like `/undo`, it does not see what the shell changed. |
 | `/copy` · `/copy code` · `/copy 2` | Copy the last reply, or its last code block, to the clipboard exactly as written. A number goes further back. |
 | `/context` | How full the context is, and what the session has done and cost: its turns and tool calls, on any model, then tokens and dollars by model. Piped too. |
-| `/export [path]` | Write the conversation to a Markdown file: the path given, or `~/.sumo-agents/exports/`. |
+| `/export [path]` | Write the conversation to a Markdown file: the path given, or `~/.sumo-agents/exports/`. It never writes over a file that is there: it names the file and asks for another name, or a folder. |
 | `/thinking on` · `off` | Show or hide the model's thinking under the working line. |
-| `/memory` | Open the memory in your browser. To tidy it now, ask: the model runs `sumo memory run --tidy` and says what it raised. |
+| `/memory` | Open the memory in your browser. To tidy it now, run `sumo memory run --tidy` yourself: from the model's shell it is refused. |
 | `/mcp` | List MCP servers, their tools and what may run unasked. |
 | `/model composer` · `/model cursor/grok-4.6 high` · `/model claude-opus-4-8` | Every model Discover switched on runs the chat, by its name: Claude's others by their ids, and [Cursor's models](https://github.com/sumododda/sumo-agents/wiki/Jobs#cursors-models), with `CURSOR_API_KEY` in the shell sumo started from: Sumo's tools, approvals and `/undo`, Cursor's web search, which Sumo cannot see, so the session is taken to have read the web. `/model` and auto move the chat between Claude and Cursor at any turn. What a turn on Cursor did joins the conversation as on Claude — each call and what came back, then the reply — so Claude knows it after a switch. A turn on Cursor is told what was said since its last, in words, without images or thinking, by the same Cursor agent, also after the chat moves into a project; one Cursor no longer has is replaced by a new one told the whole conversation. Pictures you paste go with your message. `/handoff` from Cursor is written by Sonnet. Without the key they are not offered, and asking for one says why. |
 | `/scorecard` | Have the strongest Claude model on, at its highest effort, read the benchmarks on the web and write the [scorecard](https://github.com/sumododda/sumo-agents/wiki/Jobs#the-scorecard) routing reads: each search, page and write is a step, Esc stops it. Then what it said, what it cost and the saved scores as a table. Nothing of it goes into the conversation. |
 | `/stop [job]` | Stop a background job (e.g. `/stop j43`). |
-| `! <command>` | Run a shell command yourself, including ones the agent is refused. The model sees its output. |
-| `/help` | The commands and the keys most reached for, a row each with a few words beside it. |
+| `! <command>` | Run a shell command yourself, including ones the agent is refused. The model sees its output. One that failed is drawn red with its `(exit N)`, and the model reads the same. It runs only as [one line you can see whole](#what-runs-on-enter). |
+| `/help` | The commands and the keys most reached for, each description under its command. |
 | `/exit`, `/quit` | Leave. |
+
+`/help`, `/thinking`, `/context`, `/copy` and `/exit` only touch the screen, so they answer at once while the
+model works; they do not wait to be queued. `/config` waits for the turn to end: a route changed while a turn works
+would land inside that turn. A line that starts with a path (`/tmp is full, why?`) is sent as a message,
+not read as a command; words after `/new` are refused, and the session goes on, and `/help me` is refused the same way.
 
 A mistyped command is answered under what you typed, with the nearest one: `no command /hlep — did you mean /help?`
 Like `/copy` with nothing to copy, that is a note, not an error: nothing went wrong.
@@ -38,17 +44,18 @@ session (the newest if no id). Leaving says the command that picks the session u
 |---|---|
 | Enter | Send. While the model works, it reads the message with its next step (see below). |
 | `\`+Enter, Shift-Enter, Option-Enter, Ctrl-J | New line |
-| Up / Down | Between the lines of the message, then through what you sent before (last 50, kept across sessions). On an empty box, Up takes back a queued message. |
+| Up / Down | Between the lines of the message (a wrapped draft too, a row at a time), then through what you sent before (last 50, kept across sessions: a message of several lines comes back as several lines; a message carrying a paste marker, `[Pasted text #1 …]`, is recalled only in the chat it was typed in and is not kept). On an empty box, Up takes back a queued message. |
+| Tab, then Enter | Tab finishes a command; Enter then runs it as it stands (`/cop⇥⏎` copies the reply). Tab again or an arrow picks one of its choices. |
 | Ctrl-R | Search what you sent before: type to narrow, Ctrl-R again to go further back, Enter keeps it, Esc puts your draft back |
 | `?` | On an empty box: the keys most reached for |
 | `/` | Command menu |
-| `@` + letters | Insert a file path from the project's git tree (Enter or Tab to accept, Esc to dismiss) |
+| `@` + letters | Insert a file path from the project's git tree (Enter or Tab to accept, Esc to dismiss). It goes in as a name (`./!odd-name`), never as a command. When it offers no file it says why: git lists none here, or none by that name. |
 | `1`–`9` | On a question, with an empty box: pick that option |
 | Ctrl-V | Paste an image from the clipboard (macOS). Dropping an image file also works. |
 | Ctrl-G | Edit the message in `$VISUAL` / `$EDITOR` |
 | Ctrl-O | Open the whole conversation, every command and its full output, in `$PAGER` (or `less`) |
-| Esc | Close the menu or an open job; otherwise interrupt the current turn |
-| Ctrl-C | Clear the box (Up or Ctrl-Y brings it back). On an empty box: stop the running turn, or press twice within 2 s to exit. |
+| Esc | Close the menu or an open job; otherwise interrupt the current turn. With nothing to stop it says `nothing to interrupt · ctrl-c twice leaves`. |
+| Ctrl-C | Clear the box (Up or Ctrl-Y brings it back). On an empty box: stop the running turn, or press twice within 2 s to exit — the second only when it is the very next key: a command typed and sent in between starts the count again. |
 | Ctrl-D | Exit (on an empty box) |
 | Ctrl-L | Draw the screen again |
 | Ctrl-Z | Suspend the chat to the shell when nothing is at work; `fg` brings it back |
@@ -57,14 +64,47 @@ session (the newest if no id). Leaving says the command that picks the session u
 | Down, then Enter | Step onto a background job and open it (see [Jobs](https://github.com/sumododda/sumo-agents/wiki/Jobs#jobs-and-delegation)) |
 
 A paste of more than 12 lines or 2,000 characters stands in the box as a marker (`[Pasted text #1 +120 lines]`)
-and is sent whole. Characters nobody sees (direction overrides, zero-width spaces, invisible tag letters) are
-taken out of a paste, and the screen says how many.
+and is sent whole.
+
+**A paste is sent as the box shows it.** Everything that enters the box — typed, pasted, written in the editor
+(Ctrl-G), recalled — is cleaned the same way. Colour codes, a title sequence, a bell, a NUL, the control strings a
+terminal swallows and characters nobody sees (direction overrides, zero-width spaces, invisible fillers) are taken
+out, and the row says how many. An escape left open takes itself out, not the words after it; a line separator
+(U+2028) is a line's end. What changes how words read stays: the joiners of an emoji, the non-joiner of Persian,
+Telugu and Hindi, the Arabic number signs, the tag letters of England's flag. Lines that arrive in one burst from a
+terminal that does not mark a paste are a paste too: their line ends are not Enters. A paste mark inside a paste is
+taken out, so a paste cannot end itself early and type the rest as keys.
+
+### What runs on Enter
+
+What runs is what is on the screen at Enter. A note pasted into an empty box that happens to begin with `!` is
+never run as a shell command.
+
+- **A `!` line runs only as one line you can see whole.** The box must hold one line, with no `[Pasted text …]`
+  or `[Image #…]` marker, and show every row of it. A paste of several lines, or a line longer than the box shows,
+  is not run. Otherwise nothing runs, nothing is sent, the text stays and the row says why — however the text came
+  to the box: typed, pasted, recalled with Up or Ctrl-R, taken back from the queue. Nothing remembers where a text
+  came from: a line is judged as it is shown, and one line in sight runs.
+- **No hidden characters.** A `!` line that lost anything to the cleaning above (`!echo safe` with a hidden
+  `;touch x;` after it), or that holds a joiner, a variation selector or `�`, is not run.
+- **An Enter of its own.** A command is run by an Enter you press after the text is there. One that arrived in the
+  same read as the text — a macro, a paste the terminal did not mark, a line cut off where a read ends — runs
+  nothing, and the row says `press Enter again to run it`. An Enter that came with a paste sends nothing at all.
+- **"In sight" is judged against the rows the window really leaves the box** — under the jobs listed there, in a
+  window four rows tall — and on the text at its widest, every letter outside plain ASCII counted as two columns
+  and a tab as the columns it is drawn in, so a row drawn wider than it was counted can never hide the start of a
+  command.
+- **A `/` command runs when its name stands in sight;** a log pasted after `/fix ` is its words. A paste at the
+  start of the box that was not shown whole on one line, or lost hidden characters, is a message while it leads
+  that box.
 
 ### Sending while it works
 
 - A **message** sent mid-turn is read with the model's next request, in the same turn (shown as `next step:`,
   or `when j<id> reports:` while the turn waits on a job).
-- A **command, `!` line or image** waits for the turn to end (shown as `queued:`).
+- A **command, `!` line or image** waits for the turn to end (shown as `queued:`) — except the commands that only
+  touch the screen, listed under the table above, which answer at once. What you type while `/handoff` is written
+  waits for the new session and is sent once there.
 - Stopping the turn puts everything queued back in the box.
 
 ### What the screen shows
@@ -74,7 +114,7 @@ with what came back under `⎿`, your messages behind an orange bar, a rounded b
 in a yellow frame.
 
 ```
-█▀▀ █ █ █▀▄▀█ █▀█   sonnet · low  sumo 0.8.0
+█▀▀ █ █ █▀▄▀█ █▀█   sonnet · low  sumo 0.9.0
 ▄▄█ █▄█ █ ▀ █ █▄█   shop-api (main) · ~/code/shop-api
 
 ┃ the cart total is wrong when a coupon is applied — fix it and add a test
@@ -103,7 +143,7 @@ in a yellow frame.
   sonnet · low · 11k context · $0.06   shop-api (main)    / commands · ? keys
 ```
 
-- **The header:** the route and the version (`sumo 0.8.0`) beside the name, and under them the project the tools
+- **The header:** the route and the version (`sumo 0.9.0`) beside the name, and under them the project the tools
   work in with its branch, then the folder it is. Opened in a folder that is not a project, that is scratch, and the
   header says so: `sumo project add .` there makes the folder a project. Until something is said, a faint line under
   it suggests what to try, and the box says `Ask anything`; the keys are in the row under the box.
@@ -152,10 +192,18 @@ in a yellow frame.
   a notification (OSC 9). So does a question waiting for your answer, and a background job's report.
   `chat.notify off` turns this off.
 - **The status line** under the box: model and effort, context size, session cost, and the project and branch.
-  The size turns yellow past 60k and red past 150k, where `/handoff` is added beside it. Past `chat.budget`
-  dollars the screen says so once, and the cost turns yellow.
+  The size turns yellow past 60k and red past 150k, where `/handoff` is added beside it. On auto the route is said
+  there too (`auto → opus · high`), and when the conversation stayed where it was against the router's pick, why, in a
+  few words: `auto → opus · high · kept: follow-up`. Past `chat.budget`
+  dollars the screen says so once, and the cost turns yellow. What the row was saying is let go when a turn starts.
 - **The window title:** `sumo · <project>`, marked while working or waiting. Where the terminal draws one, the
   tab shows a progress mark while the chat works.
+
+**A small window keeps the box in sight.** At ten rows the command menu and the `?` keys take the rows there are
+and count the rest, down to a window six rows tall, so what you are typing is never pushed off the top. Hints are
+not cut inside a key: Ctrl-R's keys break between keys onto a second row, and fold at 40 columns; a message waiting
+keeps "↑ takes it back" whole. A narrow window still says "ctrl-c again to leave". Wide characters do not make the
+box taller than the window. A question stays inside the window down to 30×8 (see [Questions](#questions)).
 
 The memory block goes to the model, not the screen (only warnings in it are shown). Opening the chat scrolls
 old terminal output up rather than wiping it; resizing redraws from the top and does wipe it.
@@ -176,19 +224,34 @@ of an edit stay in reverse video, which is not colour. Every setting is in [Inst
 One question stands at a time, above the box, with the keys that answer it named under it.
 
 - **The model's own question,** asked before it builds: its options are numbered. The arrows and Enter pick one,
-  `1`–`9` picks that one, or type an answer of your own. A pick is kept as your decision, and the screen keeps it
-  under the question as `you chose …`.
+  `1`–`9` picks that one, or type an answer of your own. The screen keeps a pick
+  under the question as `you chose …`. A pick is not something you said: the options are the model's words, so a
+  pick is never kept in memory as yours.
 - **A call waiting for your word** stands in a yellow panel of its own, showing exactly what would run or change
   (a change as `-`/`+` lines), as plain text: a terminal code in the call is drawn as a visible mark (`␛`, `^X`),
   never acted on, so what would be written is what you see. A long line
   wraps rather than being cut, a long run of spaces shows as `⟨N spaces⟩`, and past the panel's cap it says how
   many characters are not shown. Each kind takes only its own keys, and a key that answers nothing explains every
   one of them, Esc's too, in the panel itself:
-  - a command the sandbox blocked: `y` runs it once outside the sandbox, `n` no;
+  - a command the sandbox blocked (`Run this once outside the sandbox?`): `y` runs it once outside the sandbox, `n` no;
+    where the refused path names a folder, `d` opens that folder for the session (`d allow other-repo/ for the
+    session`, its whole path shown in the panel) and the command runs again inside the sandbox;
+  - a command the guard held back because it destroys something (`Run this command?`, with why): `y` runs it this
+    once, `n` no;
+  - a memory the model saved that nothing you typed says, or that it learned reading the web (`Keep this in memory?`,
+    the memory whole, and where it came from): `y` keeps it as yours, `n` rejects it;
+  - the model's shell letting go of a memory of your own (`Forget this memory?`), or replacing one
+    (`Replace this memory?`, what would replace it shown first, then yours): `y` does it as you, `n` leaves
+    everything as it was. They are asked as themselves, not as a command to run;
   - a change to a file outside the project: `y` once, `a` that file for the session, `d` its directory for the
     session (named by its last folder, `d all of app/, session`: the file's whole path is just above), `n` no;
   - a change to a guarded file: `y` once, `n` no;
   - an MCP tool not on the allow list: `y` once, `a` always, `n` no.
+
+**Never a yes to a memory that is not on the screen.** The three memory questions take `y` only when every word
+of the memory, and of what would replace it, is in the panel. In a window too small for that the whole of it is put
+in the scrollback above, the panel counts what it left out, and `y` says what it waits for; `n` and Esc always
+answer.
 
 Any of these can be refused with your reason: `r`, type why, Enter (Esc goes back to the question). The model reads
 it as what to do instead. Esc interrupts the turn (`esc to interrupt`, as the working line says it); for a background
@@ -203,10 +266,13 @@ is measurable from tens of thousands of tokens. **A new task deserves a new sess
 
 - **Gauge.** The context size (to the nearest k) is shown in the status line, or the plain prompt
   (`sumo opus · high 92k>`); `/context` shows it against 150k. With your next message after the context passes
-  60k, the agent is told once to finish the piece in hand and suggest `/handoff`; past 150k, to note where it is
-  and suggest `/handoff` or `/new` now. A fresh session resets this.
+  60k, the agent is told once — and told to say nothing of it to you — to work leaner: heavy reading goes to
+  sub-agents, decisions into a note. That first notice is the model's alone: it says nothing of it to you, since the
+  status line already turns yellow. Past 150k it ends one reply with one line about `/handoff` and `/new`, and
+  never says it again. In Claude Code, which has no `/handoff`, that line names `/clear` and `/compact`. A fresh
+  session resets this.
 - **Boundary nudge.** `sumo job finish` and `sumo job abandon` suggest `/new` when the latest chat session is
-  past 60k.
+  past 150k.
 - **Hand-off.** `/handoff` asks the model for a hand-off of the piece in hand: the task as given, decisions and
   why, what was tried, what is done and what is next, the files, commands and error text, what you said. A fresh
   session starts with it, and it rides in with your next message. If none can be written, the session goes on.

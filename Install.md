@@ -52,6 +52,22 @@ at; the newest three are kept), so an upgrade that goes wrong can be undone by h
 full disk) is not migrated: the command says why, and sumo runs once the copy can be written. A database from a
 newer sumo is refused, never opened. Your memory in `~/.sumo-agents/` is untouched. Start a new `sumo chat` to pick up the new code. Re-run `sumo setup` only if `sumo doctor` asks, for instance after a change of Node version.
 
+## Shell completion
+
+```sh
+sumo completion zsh > ~/.zfunc/_sumo    # once, with ~/.zfunc on $fpath before compinit runs
+source <(sumo completion zsh)           # or this, in ~/.zshrc after compinit
+```
+
+`sumo completion zsh` prints a zsh completion for every command, its subcommands and its options, written from the
+same tables the commands are read by. It names the version that wrote it (`# Written by sumo 0.9.0`): write it
+again after an upgrade, and it knows the new commands.
+
+**For a script.** `--json` is taken by `sumo search`, `show`, `export`, `config`, `project list`, `job list`, and
+from 0.9.0 by `sumo history <id>` (`{ "history": [...] }`), `sumo mcp [list]` (`{ "servers": [...] }`, the names of
+what a server is given, never values), `sumo cost` (`{ "cost": ... }`) and `sumo job stats` (`{ "routes": [...] }`).
+`sumo help <command>` names every option the command takes.
+
 ## When something goes wrong
 
 ```sh

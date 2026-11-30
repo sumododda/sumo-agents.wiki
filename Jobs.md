@@ -12,20 +12,29 @@ written brief becomes a **job**, routed to a model by the [router](https://githu
 Job tools are `note`, `ask`, `search_memory` and `finish`. A job gets its brief (with the project card and
 your global rules), a short system prompt carrying the Coding rules from `AGENTS.md`, and the tools for its role.
 Every role also gets the MCP tools, and with `jobs.advisor on` an `advisor` that asks the next model up. The
-brief says where the project stands (branch, uncommitted files, toolchain); a scout's also points at what
-earlier scouts answered to much the same question.
+brief says where the project stands (branch, uncommitted files, toolchain) and which model and effort the job runs
+on, so a job asked which model it is answers truly; a scout's also points at what earlier scouts answered to much the
+same question.
+
+**Naming the model.** "Have haiku list the yaml files" makes a job on Haiku: the `delegate` tool takes a `model` and an
+`effort` when you named one, the job runs on exactly that route, and nothing re-routes it (no policy). The router is still asked one thing, whether
+the work is risky, so risky work is reviewed whatever it ran on; if the router cannot answer, the work counts as risky. Left
+out, the router picks. `auto` is not a model a job can run on.
 
 **In the chat, jobs run in the background.** The `delegate` call returns at once and you keep working.
 Several `delegate` calls in one reply run in parallel, four jobs at most at once.
 
 - Each running job has a row under the box: `⏺ j43 scout — Map the parser · 2m 10s · 14 tool calls · working`.
-  Above them is a row for the chat itself (`⏺ main · working`). Under the `Delegate(…)` call that started it,
+  Above them is a row for the chat itself (`⏺ main · working`). A job waiting on one of its checks says which one and
+  for how long where it used to say `working`: `checks: make check (3m12s)`; `sumo job show`, `sumo job list` and
+  `sumo job watch` say the same. Under the `Delegate(…)` call that started it,
   a job is told in place: who took it, on what route, and where to follow it (`sumo job watch <id>`, or its
   Herdr tab).
 - Inside Herdr, each job also gets a tab of its own, named after it, where `sumo job watch` shows its work and
   tells Herdr it is working. The tab closes when the job's run ends, however it ended: done, failed, stopped, or
   the chat closed. If the chat crashes, the tab closes itself a few seconds later. A tab whose watcher never
-  started is closed and the chat says so. What the tab showed stays in the job's record (Enter on the job, or
+  started is closed and the chat says so; one whose watcher ends before its run does (a job this home does not know,
+  one nobody started) is closed too, and a close Herdr did not take is asked again. What the tab showed stays in the job's record (Enter on the job, or
   `sumo job watch <id>`).
 - **Down** steps onto a job, **Enter** opens its live record (each call, the top of its output, what it
   said). Then `@ message` talks to it, Ctrl-O shows the full record, and Esc closes it.
@@ -52,7 +61,22 @@ one with `delegate` and its id, or `sumo job run <id>`.
 **Two workers never share a working tree.** In a git project with a commit, a second worker gets a git
 worktree of its own in its job folder, with the project's installed dependencies (`node_modules`, `.venv`)
 linked in read-only. Done, its change is brought back to the project, but not while another worker is at
-work there: then it is kept as a patch, with the command that applies it. Failed, the tree goes and its change
+work there: then it is kept as a patch, with the command that applies it. A link in the project is copied into the
+worktree as the link it is.
+
+- **Where the change lands is judged path by path.** Before anything is applied, every path of the change is looked
+  at in the real project: through a link, onto a link, into a git directory or out of the project, none of it is
+  applied, the tree and the patch are kept, and the note says which path and which link. A refusal by git never
+  leads to a looser apply.
+- **Guarded files in the change are asked about.** A `.envrc`, `.npmrc`, `.mcp.json`, an editor's or an agent's
+  settings folder, at any depth, is not landed unasked: in the chat you are asked once, with the files named (`y`
+  applies the whole change, `n` keeps the tree and the patch); from a terminal the tree and the patch are kept and
+  the command that applies them is said. The verdict flags them too.
+- **A job starts though a file was saved with nothing changed in it:** an editor that saves on focus, or a `touch`,
+  no longer stops the worktree being made.
+
+ Done or failed, a branch made in the tree is never deleted: the branches new since the tree was made are named to you, with the command that removes them
+(a branch that was there before is never touched). Failed, the tree goes and its change
 is kept in the job folder: `changes.diff` to read, and `change.patch` whole, binary files included, for
 `git apply`. If either can't be written, the tree stays. A linked dependency that loads the project's own source
 (a workspace package, an editable Python install) would test the project's code, not the worker's: baseline and
@@ -69,6 +93,19 @@ that wasn't asked (the smallest change if no pick comes back). It costs that man
 The time limit cuts off a request still in flight, and no tool starts after it.
 At 80% it is told once to close with `finish`. A run has 150 requests at most and is told three before the end.
 
+**A run ends when its job does.** Once a job has closed itself with `finish`, or stopped on a question with `ask`,
+nothing more is sent: a request more bought only a goodbye, and after `ask` the model had gone on working while you
+were being asked. A run a brake stopped (a repeated call, an output cut off twice) with the job still open is given
+three requests to close it, told why, and closes `FAILED` with a report, instead of standing `running` until someone
+closes it by hand; one that does not close in them is left open, and says so. Waiting on a build is not a loop: a
+command that sleeps and looks again at a log is told to wait longer in one go, and stopped only much later. A reply
+cut off at the output limit inside a tool call is told so and makes the call again, smaller, once; a second cut ends
+the run. A reviewer's findings are counted however it marked them (bullets, bold numbers, `1)`), and findings no line
+of which is marked are sent back.
+
+**Nothing runs after a job closes.** A call that follows `finish` or `ask` in the same reply is answered "not run":
+no edit lands after the checks have passed, and no file is made on a guess while you are being asked.
+
 **Job tools run as separate `sumo` processes**, so a worker's checks never stall the chat or other jobs. A job
 that stops without calling `finish` is told once to close itself. A worker's checks run in the
 [sandbox](https://github.com/sumododda/sumo-agents/wiki/Safety#the-sandbox) its shell is in. The Anthropic credential never enters a
@@ -82,8 +119,11 @@ sumo job list [--all] · show <id> · watch <id> · brief <id> · changes <id>
 sumo job tell <id> · answer <id>    # text on stdin
 sumo job abandon <id>
 sumo job retry <id>        # failed, or reviewed with 3+ Important: same task, previous notes, report and review findings attached, routed afresh
-sumo job stats [--project S]
+sumo job stats [--project S] [--json]
 ```
+
+Text on stdin is read to its end, in pieces, so a long brief piped to `sumo job new` is never lost; `--from-file
+<path>` gives the text from a file wherever it is read from stdin.
 
 ## Routing: which model a job gets
 
@@ -101,7 +141,9 @@ run it: sumo job run j8   (append & to carry on without waiting for it) — insi
 ```
 
 Without a scorecard — none written yet, or one written before the catalog moved a model on — the router names the
-route itself by a fixed rule over Claude's models alone: Haiku for mechanical, Sonnet for routine, Opus for hard,
+route itself by a fixed rule over Claude's models alone, and says so: a route's reason carries `no scorecard: by the
+rule` (or `scorecard set aside (it scores another version of opus): by the rule`), and `sumo models` says the same
+above its table. The rule is Haiku for mechanical, Sonnet for routine, Opus for hard,
 Fable for novel, effort by how much code it touches, one step more when risky. The rule it is told names only models
 it may pick: one switched off, or below the jobs' smallest, gives its kinds to the nearest one up that is on (with
 Fable off it reads "opus for hard and novel"), and its answer is held to them. It is then shown the project's
@@ -113,11 +155,21 @@ stop (its budget, its time, Esc) left it open, `needs_input` while it waits on y
 - **Code holds the answer to a few rules,** and says so after the router's reason (`policy: …`). There are
   no override flags or per-project rules.
   - `jobs.floor` (default `haiku`): no job starts below it while a model at or above it is on.
-  - A first attempt runs at `high` effort at most, and a worker's starts on Opus, not Fable, while Opus is on.
+  - A first attempt runs at `high` effort at most, and a worker's starts on Opus, not Fable, while Opus is on —
+    unless `jobs.floor` is `fable`: then it stays on Fable, not moved to Opus under the floor.
   - A scout's first attempt runs on `sonnet/low`, not Haiku, while Sonnet is on.
-  - A retry of a job that failed or drew 3+ Important findings runs above it: on a route the scorecard scores
-    higher, else the next model up that is on, or one effort up on the top one.
-  - A reviewer created with `--reviews` runs on at least the judged job's model, at `medium` effort or more.
+  - A retry of a job that failed or drew 3+ Important findings never runs on a route the job already failed on
+    while one not yet tried may take it. With a scorecard it takes a route that scores clearly more; when nothing
+    does, it runs on another route that scores as much as the one that failed, else on the best of the others, and
+    the reason says which. It is never stepped up the price ladder, and never sent back to the model that failed.
+    Without a scorecard it runs on the next model up that is on, or on the top model at the next effort that model
+    takes. When every route has failed, or nothing is above the one that did, the reason says that.
+  - A reviewer created with `--reviews` runs at `medium` effort or more, and that effort is part of the pick. With a
+    scorecard it needs at least what the judged job's route scores, and is not moved to a dearer model that scores
+    less; where the judged job's model is off or unscored, the scorecard's pick stands. Without one it runs on at
+    least the judged job's model.
+  - A route a policy moves keeps an effort its new model takes: what is stored with the job is what the model is
+    asked at. Where the scorecard picked, a policy's note says "the scorecard said".
 - **If the router fails** (missing, errors, or answers something invalid), the command exits with an error
   and **no job is created**. `sumo doctor` fails while the router is missing.
 - **Scouts are judged as reading.** Finding and describing are routine; only judging (an audit, a review, a
@@ -125,16 +177,29 @@ stop (its budget, its time, Esc) left it open, `needs_input` while it waits on y
   expensive model.
 - **History is evidence against a route only:** a model/effort that failed in this project, or that a
   review found Important issues in. Clean runs are left out, since a router shown one keeps choosing it. With
-  a scorecard, code passes over a route when half or more of its jobs here failed or its reviews averaged 3+
-  Important findings.
-- **A retry** is sorted like a new job, and code takes a route that scores more than the attempt retried, never
-  that one again. Without a scorecard the router is also told what the previous attempt ran on and how it ended.
+  a scorecard, code passes over a route when half or more of its last five jobs here, as that agent (a scout's
+  failure says nothing of a worker on the same route), failed or its reviews averaged 3+ Important findings. It
+  does so only while another route clears the bar: when none does, one the record is against that does is taken
+  before any that does not, and the reason says so.
+- **A retry** is sorted like a new job, and code takes a route that scores clearly more than the attempt retried —
+  0.05 more, or any more at the same effort — never that one again: a route two hundredths up is the same attempt
+  again. Without a scorecard the router is also told what the previous attempt ran on and how it ended.
 - **Effort is real.** It is sent as `output_config.effort`, and the ledger records which model actually
   answered each request.
 - Models: every one [switched on](https://github.com/sumododda/sumo-agents/wiki/Install#configuration) that has
   a price — Claude's four, the other Claude models Discover found, and [Cursor's](#cursors-models) — cheapest first, the
-  ladder `jobs.floor` cuts. Effort: `low`, `medium`, `high`, `xhigh`, `max`; a model that lacks one is asked at the
-  nearest below.
+  ladder `jobs.floor` cuts. Effort: `low`, `medium`, `high`, `xhigh`, `max`; a model that stops below the effort
+  the work asks for (one of Cursor's that takes nothing above high) is routed at its top effort, and stays in the
+  pool.
+- **`sumo route explain <kind> <surface> [--risky]`** prints the route code would pick for work sorted so — a
+  worker's first attempt and a turn on auto — and why, without asking the router or making a job; no project's
+  record is weighed. Kind: `mechanical`, `routine`, `hard`, `novel`; surface: `one spot`, `a few files`, `many
+  interacting parts`. Without a scorecard it says so:
+
+  ```
+  $ sumo route explain hard "a few files"
+  no scorecard: by the rule — the router chooses, among Claude's models; /scorecard, in a chat, writes one
+  ```
 
 ### The scorecard
 
@@ -176,14 +241,25 @@ rules above still hold after it.
 route: sonnet/medium — router: an ordinary feature with a clear spec; scorecard: routine, a few files needs 0.4, what sonnet/low scores a step smaller; sonnet/medium scores 0.43 at $0.52 a task on the benchmarks, the cheapest of 6 that do
 ```
 
-A route is priced by what your jobs cost, since neither API gives a cost back here: its own average over the
-finished jobs of the same role that ran on it; else the benchmarks' cost of a task, scaled to the size of your jobs
+A route is priced by what your jobs cost, since neither API gives a cost back here: what its finished jobs of the
+same role spent over the ones it got done — a job that failed is spend with nothing done, so it makes its route
+dearer, never cheaper, and a route that has finished none has no price of its own; else the benchmarks' cost of a task, scaled to the size of your jobs
 by how the routes the ledger has priced compare with what the benchmarks say of them; else your typical job's tokens
 at the model's list prices. A job that failed before anything was billed is not a price, and a scout's reading never
 prices a worker's route. One pick compares one kind of price: every route at what a job costs here, or, with no job
-in the ledger yet, every route at what a benchmark task costs.
+done in the ledger yet, every route at what a benchmark task costs. The benchmark costs of one pick come from one
+source (the one that prices the most of the routes the job may take, the first by key among equals), never the first
+that has one for each route, so the order a scorecard was written in changes no pick. A price that is only a bound
+(an effort a source gives no cost for costs at most what the nearest effort above it does) ranks after the same price
+measured, so a model scored only at high effort is not run at low on that score.
 
-`sumo models` prints the scores under the models; `/scorecard` shows each search, page and write as it happens, then what
+`sumo models` prints the scores under the models, at the efforts each model takes, with how long ago the scorecard was
+written. It says what is so: when routing goes by the rule for want of a scorecard (if you have not run `/scorecard`
+since 0.8.2, that is every job); a scorecard set aside for jobs alone (it scores no model at or above `jobs.floor`)
+as still routing auto; a scorecard file that cannot be read as unreadable, not "none written"; one of Cursor's
+models left on in a shell with no `CURSOR_API_KEY` as not run; and with no model that can run here — none on, or
+Cursor's on without the key — that, and what to do. `/scorecard` refuses an effort a model does not take, so the
+writer fixes the row; `/scorecard` shows each search, page and write as it happens, then what
 the model said and the table. `node probes/scorecard.mjs` writes one live in a copy of your home, leaving yours alone
 (`--keep` copies it over). On the Nov 18 2026 scores, the bars give the old rule's
 routes back for mechanical, routine and hard work, and send novel work to Opus, which scores above the
@@ -216,7 +292,8 @@ Claude is; when its run ends, a call still at work is cut off and answered, so n
 
 **Retried and reviewed without asking.** Once a worker closes, `sumo job run` and the chat go on:
 
-- A failed first attempt is retried once, one step up. A retry is not
+- A failed first attempt is retried once, on a route [above it](#routing-which-model-a-job-gets), never the
+  one that failed. A retry is not
   retried this way, nor one of several attempts, nor a job Sumo told to close near its budget, time or
   request limit, nor one whose DONE could not be verified here; `sumo job retry` still does those.
 - Work verified DONE in git is reviewed by a reviewer job when the router called it risky (security,
@@ -229,7 +306,8 @@ The retry or review runs under the same call and is reported with the job it fol
 machine, Sonnet workers that passed their checks still had Important issues found in the Opus reviews that
 followed. So when a reviewer created with `--reviews <id>` finishes, the number of items under its report's
 Findings heading is stored on the job it judged as its Important count. That is what the router's history and
-`sumo job stats` report (per role and route: jobs, done, failed, reviewed, average Important, requests, time, cost).
+`sumo job stats` report (per role and route: jobs, done, failed, reviewed, average Important, requests, time, cost;
+a dash for a cost the ledger does not hold; `--json` prints `{ "routes": [...] }`).
 
 **Testing the router.** `test/router-probes.mjs` runs the real router in a throwaway home over 18 labelled
 tasks, each with the cheapest and dearest acceptable route, and reports how many were routed too high or too
@@ -279,13 +357,14 @@ project's checks, run by `sumo`.
 
 ```
 sumo job new            snapshot the starting tree, uncommitted edits included, so they never count as the job's
-sumo job baseline <id>  worker's first step: run the checks before any edit and record what already fails
+sumo job baseline <id>  taken by sumo before the job's first request (it shows as the call it is), so no turn is spent
+                       on it: the checks run before any edit and what already fails is recorded and put in the brief
    … the worker works …
 sumo job verify <id>    run the same checks and give a verdict, without closing anything
 sumo job finish <id> --status DONE
                        the first: answered with the task as a numbered checklist; nothing is run
-                       the next: reuse that verdict if no files changed since, otherwise re-run;
-                       refuse DONE while anything blocks
+                       the next: run the checks again — a refused DONE is never answered from the last
+                       verdict — but not a check that passed on this same tree; refuse DONE while anything blocks
 ```
 
 **The first DONE** is answered, not taken: the task, what changed since the job began, and a numbered list to
@@ -297,9 +376,39 @@ so and calls `finish` again, which goes on to the checks. It is asked once per j
 given the same list to judge.
 
 **The checks** are the project's `check` script or Makefile target if it has one, otherwise its `test`, `lint`
-and `typecheck` commands (the ones on the project card). Each has 9 minutes; the tail of its output is kept in
+and `typecheck` commands (the ones on the project card). A project that declares no test of its own is checked by its
+toolchain's, by the file that marks one, and only where the command is the toolchain's own and certain: `swift test`
+(`Package.swift`), `mix test`, `./gradlew test` (with its wrapper), `./mvnw test` or `mvn test`, `dotnet test` (a
+`.sln`, `.csproj` or `.fsproj`), `bundle exec rspec` (rspec in the `Gemfile`), `zig build test` (where `build.zig`
+has a test step), and, as before, `go test ./...`, `cargo test --no-fail-fast` and `pytest`; a Makefile that only
+builds does not hide them. A project with no check of its own at all runs the command its brief's `## Check` names —
+read narrowly, from that section alone: a line each from its first fenced block, else a `quoted` command at the start
+of a line (after a list mark, `run` or `check:` at most). A command is two words or more, or one of a few runners that
+are a check alone, or a script of the project run by its path (`./scripts/check.sh`); every part of it (joined by
+`&&`) starts with a program on the `PATH` or a file in the project, never with a word that proves nothing or
+destroys (`true`, `test`, `echo`, `rm`, in any case); it passes the guard; four at most. In the fence a `#` line is
+a comment, and a fence holding a line of prose (`expect 0 failures`) is not a list of checks.
+
+**A brief's check is judged by its own exit status.** `npm test 2>&1 | tail -20` ends as `tail` does, and would pass
+over a red suite. So a check behind a pipe, a `;`, `||` or a lone `&`, with a substitution or a redirect, behind
+`env` or `nice` in front of a word that proves nothing, handed to `sh -c`, or quoted under a later heading is not
+taken for the check: the DONE is left for you, as with no check at all. `2>&1` and `&&` stay. `xargs …`, `command
+-v`, `type`, `which`, `PATH=…`, `env -P` and `make -i` / `-n` are no checks; `make <target>` is one only when the
+makefile has the target; `timeout N` in front is taken off, since Sumo keeps its own limit. In a project that has
+checks of its own, the check a brief names as its proof is run beside them, and has to pass.
+ Sumo reads it when the job is made and keeps it in its
+own record, so a job that rewrites its brief does not pick the check that judges it, and the verdict says `this
+project declares no check command of its own, so the brief's own check is the one that judges this job`. If the
+brief names nothing that can be run either, DONE is left to you, as below. Each has 9 minutes; the tail of its output is kept in
 the job folder. A check that fails at baseline is run once more, and one whose two runs disagree is recorded
-as flaky. At the end, a check that passed at baseline and fails now is also run once more before it is held
+as flaky — but only one that passed in one of them: a check that failed both times, with an error line that
+differed between the runs (a temporary path, a pid), never passed, and is already failing, not flaky. The baseline is taken before the job's first request; one that passed on the very same tree (the same
+commit and files) is not run again, and the verdict says `not run again: it passed on this same tree at 14:02 UTC` — but only when nothing
+the job did since could have changed anything: sumo counts the job's shell commands and edits, and after one of them the
+check runs again.
+A check that writes a file into the project is run once more on the resulting tree, with the files named; one that
+never holds still is refused with them named. A script added to the project, a lockfile of another package manager
+appearing, or a Makefile that only builds no longer reads as "checks no longer run" — a check really gone still does. At the end, a check that passed at baseline and fails now is also run once more before it is held
 against the job.
 
 | Verdict | Effect |
@@ -308,13 +417,17 @@ against the job.
 | A check fails and no baseline was taken | **Blocks DONE** (nothing proves it was already broken) |
 | An existing test was edited, renamed or deleted | **Blocks DONE**, unless the job was created with `--tests-may-change` |
 | A declared check was removed or its definition changed | **Blocks DONE** (`--tests-may-change` allows definition changes, not removals) |
-| Files changed while checks ran | **Blocks DONE**; verify again once files settle |
+| Files changed while checks ran | **Blocks DONE**; the checks are run once more on the resulting tree, and it blocks only if files move again |
+| A test file, secret file or key changed only by commits that landed while no command of the job's was running | **Unverified**: not waved through as somebody else's, and not refused for good — when a commit landed does not prove who made it. Stays open until you `--accept`; the verdict names the files and the commits. One the job's own shell could have committed, or that the job edited too, **blocks DONE** |
 | A secret was added (`ghp_…`, `sk-…`, `AKIA…`, PEM block, JWT) or a secret file (`.env`, `*.pem`, `id_rsa`) is in the change | **Blocks DONE** |
 | A check was already failing at baseline and a test fails now that did not fail then | **Blocks DONE** |
-| A check was already failing at baseline and still is, with the same tests failing | Allowed; both outputs kept |
-| A check was already failing at baseline and its failing tests can't all be named from the output — fewer named than the runner counts, or a run that stopped early (pytest's `-x`, cargo without `--no-fail-fast`) | **Unverified**: stays open, both outputs kept, until you `--accept` |
-| The project declares no check command | **Unverified**: stays open until you `--accept` |
-| A check fails, then passes when run once more, or was flaky at baseline | Allowed; printed as flaky for a human to judge |
+| A check was already failing at baseline and still is, with the same tests failing | Allowed; both outputs kept — unless the job changed nothing, or the brief's `## Check` names that check as its proof: then it **blocks DONE**, and that check has to pass |
+| A check was already failing at baseline and its failing tests can't all be named from the output — fewer named than the runner counts, a run that stopped early (pytest's `-x`, cargo without `--no-fail-fast`), or a failure no earlier run names, so a new one cannot be told from the old | **Unverified**: stays open, both outputs kept, until you `--accept` |
+| The job worked only in files git ignores | **Unverified**: it is not told "no work was done"; left for you to `--accept` |
+| The brief's `## Check` is behind a pipe, a `;`, a redirect or another shape whose exit status is not the check's | **Unverified**: stays open until you `--accept` |
+| A guarded file (`.envrc`, `.npmrc`, `.mcp.json`, an editor's or an agent's settings folder) is in the change | Flagged in the verdict; asked about before the change is brought back |
+| The project declares no check command, and its brief's `## Check` names nothing that can be run | **Unverified**: stays open until you `--accept` |
+| A check fails, then passes when run once more, or was flaky at baseline (it passed in one of its two runs there) | Allowed; printed as flaky for a human to judge |
 | `look at:` added `eslint-disable`, `@ts-ignore`, `# noqa`, `it.skip` / `test.only`, `t.Skip(` … | Allowed; printed for a human to judge |
 | `look at:` a checker's settings file changed (`tsconfig*.json`, eslint, jest/vitest config, `pytest.ini`, `ruff.toml`, …) | Allowed; printed for a human to judge |
 | `look at:` added `password=`, `token=`, or a long random string | Allowed; printed for a human to judge |
@@ -334,6 +447,11 @@ that is not retried one step up, which would meet the same wall. You (never the 
 attempt picked from several. So a worker's plain `STATUS: DONE` means a declared check ran and agreed.
 Only worker jobs are verified; a scout's or reviewer's `DONE` is not.
 
+- Someone else's commits count only when they landed while none of the job's shell commands was running (only a
+  shell command of the job's can commit) and the job's editor and shell never touched the file: a commit made during
+  one of the job's own bash calls is the job's, so a collaborator's commit in that window is held against it. A commit
+  that does count as someone else's is still not passed over: a test, secret file or key it changed leaves the DONE for
+  you to accept.
 - In a git project, a baseline requested after the first edit is refused (it would hide the job's own
   breakage); every failing check then counts as the job's.
 - New test files are always welcome; only pre-existing tests are protected.

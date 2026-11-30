@@ -13,7 +13,7 @@ the suite runs again on it, and it is published once approved. A prerelease carr
 and goes to npm's `next` tag.
 
 ```sh
-npm test                                                           # offline suite, recorded answers, no real model calls
+npm test                                                           # offline suite (1,438 tests at 0.9.0, macOS, Node 24), recorded answers, no real model calls
 node probes/scope-accuracy.mjs                                     # live: local memory writer on 30 turns, $0, ~90 s
 node probes/scope-accuracy.mjs haiku                               # same turns on Haiku, a few cents
 node probes/memory-quality.mjs                                     # live: memory over time, nine scenarios, $0 locally

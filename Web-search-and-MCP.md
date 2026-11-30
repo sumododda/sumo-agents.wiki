@@ -35,7 +35,7 @@ allow lists, and renamed `mcp.json.imported`.
   (new ones too). **remove this server** asks first.
 
 ```sh
-sumo mcp                # all servers: status, tools, what may run unasked (/mcp in chat)
+sumo mcp [--json]       # all servers: status, tools, what may run unasked (/mcp in chat); --json: {servers}, names never values
 sumo mcp tools <name>   # one server's tools
 ```
 
