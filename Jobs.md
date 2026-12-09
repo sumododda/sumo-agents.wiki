@@ -9,8 +9,11 @@ written brief becomes a **job**, routed to a model by the [router](https://githu
 | `worker` | shell, editor, `baseline` / `verify`, job tools | building and fixing |
 | `reviewer` | shell, job tools | judging a change it didn't write |
 
-Job tools are `note`, `ask`, `search_memory` and `finish`. A job gets its brief (with the project card and
-your global rules), a short system prompt carrying the Coding rules from `AGENTS.md`, and the tools for its role.
+Job tools are `note`, `ask`, `search_memory` and `finish`. A job gets its brief, a short system prompt carrying
+the Coding rules from `AGENTS.md`, and the tools for its role. The brief carries every rule of yours that holds
+everywhere, whole, and the project card with the project's rules. A job has nobody to ask, so code looks memory up
+on its behalf: the brief also carries the project's facts that its task's own words call up — a line each, in a
+small budget — and says how many more `search_memory` finds. `search_memory` answers with facts, a line each.
 Every role also gets the MCP tools, and with `jobs.advisor on` an `advisor` that asks the next model up. The
 brief says where the project stands (branch, uncommitted files, toolchain) and which model and effort the job runs
 on, so a job asked which model it is answers truly; a scout's also points at what earlier scouts answered to much the
@@ -24,10 +27,9 @@ out, the router picks. `auto` is not a model a job can run on.
 **In the chat, jobs run in the background.** The `delegate` call returns at once and you keep working.
 Several `delegate` calls in one reply run in parallel, four jobs at most at once.
 
-- Each running job has a row under the box: `⏺ j43 scout — Map the parser · 2m 10s · 14 tool calls · working`.
-  Above them is a row for the chat itself (`⏺ main · working`). A job waiting on one of its checks says which one and
-  for how long where it used to say `working`: `checks: make check (3m12s)`; `sumo job show`, `sumo job list` and
-  `sumo job watch` say the same. Under the `Delegate(…)` call that started it,
+- Each running job has a row under the box, saying [what it is waiting on and since when](#what-a-job-is-doing-now),
+  then its meter: `⏺ j43 scout — Map the parser · 2m 10s · model: request 12 (48s) · req 12/150 · $0.41/$10.00 · 7/60 min · ctx 48k`.
+  Above them is a row for the chat itself (`⏺ main · working`). Under the `Delegate(…)` call that started it,
   a job is told in place: who took it, on what route, and where to follow it (`sumo job watch <id>`, or its
   Herdr tab).
 - Inside Herdr, each job also gets a tab of its own, named after it, where `sumo job watch` shows its work and
@@ -41,17 +43,84 @@ Several `delegate` calls in one reply run in parallel, four jobs at most at once
 - `@ …` messages the one running job; `@j<id> …` a specific one. The job reads it with its next request.
 - When a job reports, it is drawn as `Report(j43 …)`: how it ended (✓ done, ✗ failed, ■ stopped by you), its
   time, turns, calls, cost and route, then the top of what it said. The chat model picks the work back up on
-  its own; after three such turns in a row, further reports wait for your next message. The report is marked
+  its own: every report is put to it when it comes, however many came before. The report is marked
   as an automated event, never as your words, and a long one is cut to about 1,500 tokens for the model
   (the rest is `sumo job show <id>`).
-- Esc stops the chat's turn, not the jobs. `/stop` (or `/stop j43`) stops a job.
+- Esc stops the chat's turn, not the jobs. `/stop` (or `/stop j43`) stops a job, and says what was queued behind it.
 - A job's question (an MCP tool not allowed yet, a command the sandbox blocked, a change to a file outside
   the project or a guarded one) is put to you on the same screen, tagged with its id, with that kind's keys
   (see [Safety](https://github.com/sumododda/sumo-agents/wiki/Safety)). Esc refuses just that call; the job
-  goes on. Questions from several jobs queue. A job's own `ask` stops it as needing input; answer with
-  `sumo job answer` and run it again.
+  goes on. Questions from several jobs queue. A job's own `ask` stops it as needing input, and its question
+  reaches the chat's model whole: the model [answers it or asks you](#the-chats-model-directs-its-jobs). From a
+  terminal, answer with `sumo job answer` and run it again.
 - `/new` and `/resume <id>` are refused while a job is running: wait for its report, or `/stop` it. Leaving
-  the chat stops running jobs; they can be resumed later.
+  the chat stops running jobs; they can be resumed later. Queued jobs are left open, to be picked up again.
+
+### The chat's model directs its jobs
+
+Beside `delegate`, the chat's model has a `job` tool for the jobs it handed off:
+
+| Action | What it does |
+|---|---|
+| `status` | Where every open job stands: at work (on a request, a command, a check, or waiting on you), stalled, waiting on a question, queued, stopped — with since when, and its meter. |
+| `stop` | Ends a job at work where it is. It can be picked up again from its notes. One still queued is closed as not started. |
+| `tell` | A line a running job reads with its next request, marked as the model's word, never yours. |
+| `answer` | Answers a job's waiting question and resumes it. |
+| `accept` | Closes as DONE a worker whose DONE could not be verified, in [two cases only](#verifying-a-workers-done). |
+
+- **A job's question is answered, not left waiting.** The model answers itself only when memory or the code
+  settles it, and says what it looked at. What is yours to decide it puts to you first with `ask`, and passes your
+  answer on, recorded as yours. An answer marked as yours is refused when you have said nothing since the job
+  asked. Neither answer is ever kept as a turn you typed.
+- **A report is never left unread.** After three turns in a row started by reports, not by you, what stops is new
+  work: a new `delegate` is refused, with a line telling the model to say where things stand and wait for you.
+  Continuing an open job, answering or stopping one still works. Four jobs at work at once stays the limit.
+- **A project with no check says so when work is handed to it,** in the delegate call's answer, so the brief can
+  name one under `## Check`.
+
+### A job can wait for another
+
+`delegate` takes `after`: job numbers, or the short `key` an earlier call gave, in the same reply or before.
+
+- The job is made at once and listed as `queued after j12`. Code starts it when every job it names has closed DONE,
+  with their reports in its brief. Where it begins — a worker's starting tree, the change a reviewer judges — is
+  taken then, after their work.
+- If one of them fails, is abandoned or is stopped, the job is closed as not started, saying which, and the model
+  decides what to do.
+- Two workers in one project can run one after the other this way, in the project itself.
+- A job waits for four others at most. Twelve may be queued in a chat; they do not count toward the four at work.
+  `after` does not go with several attempts.
+- A chat that closes leaves its queued jobs open. `sumo job list` and `show` say what a job waits for (`after: j12
+  (running)`), `sumo job run` starts a queued job only once the jobs it waits for have closed DONE, and `sumo job
+  abandon` closes what was queued behind a job too.
+
+### What a job is doing now
+
+A job at work always says what it is waiting on, and since when. Its row in the chat, `sumo job list`, `show` and
+`watch`, and the status the chat's model reads say one of:
+
+| State | Meaning |
+|---|---|
+| `model: request 12 (48s)` | Waiting on the model's reply — or on the wait before a try again. |
+| `bash: npm test (3m12s, printed 4s ago)` | Running a command, and when it last printed. |
+| `checks: make check (3m12s)` | Running one of the project's checks. |
+| `waiting on you: …` | An approval is on your screen. |
+| `queued after j12` | Waiting for another job to close DONE. |
+| `waiting on a question` | Stopped on its own `ask`. |
+| `stalled 12m05s — …` | No sign of life for ten minutes, with what it was doing. |
+
+Beside it stands the job's meter: `req 12/150 · $0.41/$10.00 · 7/60 min · ctx 48k` — requests, dollars and minutes
+against its limits, and its context. A row keeps to the window: narrower, what is least needed is left off whole,
+and at 40 columns a stall is still said (`j43 scout · stalled 12m05s`). A job run with `sumo job run` writes the
+record `sumo job watch` follows, so a watcher in another terminal sees it too; while the job prints nothing, the
+watcher says every minute what it waits on and its meter.
+
+**A stalled job is seen, and the model is told.** A job with no sign of life for ten minutes — no byte of a reply,
+no call begun or ended, nothing printed by a running command, no check begun — is marked `stalled` on its row and
+in every status, and written to the ledger. It is put once to the chat's model as an automated event that says what
+the job was doing and since when, and what it can do: stop it, tell it something, or leave it. A command that keeps
+printing, a nine-minute check and a question waiting on you are not stalls. The mark goes when the job shows life
+again; a second stall is said again.
 
 In a piped chat, a `delegate` call blocks and returns the report. `sumo job run` runs one job in the foreground.
 
@@ -92,6 +161,11 @@ that wasn't asked (the smallest change if no pick comes back). It costs that man
 **Limits.** A job's run stops at `jobs.budget` dollars ($10) or `jobs.minutes` minutes (60); `0` means none.
 The time limit cuts off a request still in flight, and no tool starts after it.
 At 80% it is told once to close with `finish`. A run has 150 requests at most and is told three before the end.
+The job is shown its meter from the start: its brief says its limits — requests, dollars, minutes — and every ten
+requests a line after the tool results says where it stands (`req 20/150 · $0.41/$10.00 · 7/60 min · ctx 48k`).
+A command of its shell gets nine minutes, two of them silent; `timeout N` in front asks for longer, 1800 seconds at
+most, and the line that says a command was stopped names the one to run again. An output too long to show is kept
+whole in the job's folder, and the cut names the file.
 
 **A run ends when its job does.** Once a job has closed itself with `finish`, or stopped on a question with `ask`,
 nothing more is sent: a request more bought only a goodbye, and after `ask` the model had gone on working while you
@@ -115,7 +189,7 @@ shell: `sumo job run` and `sumo job new` typed into the chat's shell are refused
 sumo job new --project S --title T [--agent scout|worker|reviewer]   # brief on stdin
              [--guide fix|feature|review|none] [--reviews <id>] [--tests-may-change] [--attempts 2|3]
 sumo job run <id>          # run it, then what follows unasked (a retry, a review); append & to background it
-sumo job list [--all] · show <id> · watch <id> · brief <id> · changes <id>
+sumo job list [--all] [--json] · show <id> · watch <id> · brief <id> · changes <id>
 sumo job tell <id> · answer <id>    # text on stdin
 sumo job abandon <id>
 sumo job retry <id>        # failed, or reviewed with 3+ Important: same task, previous notes, report and review findings attached, routed afresh
@@ -127,12 +201,13 @@ Text on stdin is read to its end, in pieces, so a long brief piped to `sumo job 
 
 ## Routing: which model a job gets
 
-The chat model never decides this. When a job is created or retried, a local 4B model (Qwen3-4B via
-llama.cpp) reads the role, title, task and the project's stack, and sorts the job: its kind (mechanical,
-routine, hard, novel), how much code it touches, whether it is risky, and a one-sentence reason. Code then
+The chat model never decides this. When a job is created or retried, a sorting model reads the role, title, task
+and the project's stack, and sorts the job: its kind (mechanical, routine, hard, novel), how much code it touches,
+whether it is risky, and a one-sentence reason. Code then
 picks the route from the [scorecard](#the-scorecard): the cheapest model and effort, Claude's or Cursor's, that
-scores high enough for the job, among the models that are on, from `jobs.floor` up. The router runs locally,
-costs nothing, and takes about a second once loaded.
+scores high enough for the job, among the models that are on, from `jobs.floor` up. The sorter is the model
+**Routing › Sorted by** names on the settings page (`route.model`): one of Claude's models that is on, the cheapest
+of them until you pick. Each sorting is a paid call, a fraction of a cent, shown by `sumo cost` as `router`.
 
 ```
 created j8 [worker·shop-api·not started] Cart total wrong with a coupon
@@ -150,7 +225,8 @@ Fable off it reads "opus for hard and novel"), and its answer is held to them. I
 history and the models it may pick.
 
 An open job is said as it is: `not started` until a run takes it, `running` while one holds it, `stopped` when a
-stop (its budget, its time, Esc) left it open, `needs_input` while it waits on you.
+stop (its budget, its time, Esc) left it open, `needs_input` while it waits on a question, `queued after j12` while
+it waits for another job.
 
 - **Code holds the answer to a few rules,** and says so after the router's reason (`policy: …`). There are
   no override flags or per-project rules.
@@ -170,8 +246,17 @@ stop (its budget, its time, Esc) left it open, `needs_input` while it waits on y
     least the judged job's model.
   - A route a policy moves keeps an effort its new model takes: what is stored with the job is what the model is
     asked at. Where the scorecard picked, a policy's note says "the scorecard said".
-- **If the router fails** (missing, errors, or answers something invalid), the command exits with an error
-  and **no job is created**. `sumo doctor` fails while the router is missing.
+- **A sorter that is down stops nothing.** Sorting is an API call, so it can be overloaded, rate-limited, slow, or
+  have no model on to ask. It is asked once and waited on for fifteen seconds at most; then the job is routed all
+  the same — taken as routine, in a few files, by the scorecard or the rule as usual — and marked risky, so that it
+  is reviewed. Its reason says it was not sorted, and why:
+
+  ```
+  route: sonnet/medium — router: not sorted — no Anthropic credential — export ANTHROPIC_API_KEY or CLAUDE_CODE_OAUTH_TOKEN in the shell that runs sumo: taken as routine, in a few files, and marked risky so that it is reviewed; no scorecard: by the rule
+  ```
+
+  Only an answer the schema does not allow still refuses, and then **no job is created**.
+- **A job on a Cursor model is not checked for circling at its first call:** Cursor counts a request when it ends.
 - **Scouts are judged as reading.** Finding and describing are routine; only judging (an audit, a review, a
   bug hunt) is hard. Without this, audits and summaries were read as "novel changes" and sent to the most
   expensive model.
@@ -198,12 +283,13 @@ stop (its budget, its time, Esc) left it open, `needs_input` while it waits on y
 
   ```
   $ sumo route explain hard "a few files"
-  no scorecard: by the rule — the router chooses, among Claude's models; /scorecard, in a chat, writes one
+  no scorecard: by the rule — the router chooses, among Claude's models; sumo scorecard write, or /scorecard in a chat, writes one
   ```
 
 ### The scorecard
 
-`/scorecard`, in the chat, writes it. The strongest Claude model you have on, at its highest effort, is given web search,
+`/scorecard` in the chat, or `sumo scorecard write` at a terminal, writes it; a chat that starts with none has it
+[written in the background](#written-when-there-is-none). `sumo scorecard` shows it outside a chat. The strongest Claude model you have on, at its highest effort, is given web search,
 web fetch and one tool of Sumo's, `write_scorecard`, and nothing else: no shell, no files, no memory. It reads the
 benchmarks below first, others only for models they leave out, and writes each source's own numbers for your models —
 the six of the ruler and every model switched on — to `~/.sumo-agents/scorecard.json`, with the name each source used
@@ -212,7 +298,22 @@ spelling is written in Sumo's code. Sumo checks every entry: a name that isn't o
 a score that isn't a number. A call with any of them is refused with every problem listed and writes nothing, so the
 model fixes it and calls again; one that passes replaces the file whole. One writing may spend $5 and run 20 minutes,
 and Esc stops it; stopped, or ended without writing, the file saved before is kept. Nothing else writes it — not
-Discover, not `sumo setup` — and the sandboxed shell can't. You can open it, and edit it: what Sumo can't use is passed over.
+Discover, not `sumo setup` — and the sandboxed shell can't; `sumo scorecard write` is refused from the model's shell. You can open it, and edit it: what Sumo can't use is passed over.
+
+#### Written when there is none
+
+Without a scorecard every job goes by the router's rule over Claude's models. So a chat that starts with no
+scorecard to read has one written in the background — by a sumo of its own, so it finishes even if you close the
+chat — and says so, then says once how it ended and what it cost.
+
+- One is written at a time.
+- A writing that fails is not tried again for six hours; the chat says why and when.
+- After two such failures in a row Sumo starts no more by itself and says so once. `sumo scorecard write` or
+  `/scorecard` tries again, and a writing that succeeds clears it.
+- A scorecard over 30 days old is said, never rewritten unasked.
+- One that is there and cannot be read — a hand's edit with a slip in it — is never written over unasked: the chat
+  says how to mend or rewrite it.
+- **Routing › Scorecard** (`route.scorecard`) off turns this off: then one is written only when you ask.
 
 | Source | What it scores | Per |
 |---|---|---|
@@ -241,21 +342,26 @@ rules above still hold after it.
 route: sonnet/medium — router: an ordinary feature with a clear spec; scorecard: routine, a few files needs 0.4, what sonnet/low scores a step smaller; sonnet/medium scores 0.43 at $0.52 a task on the benchmarks, the cheapest of 6 that do
 ```
 
-A route is priced by what your jobs cost, since neither API gives a cost back here: what its finished jobs of the
-same role spent over the ones it got done — a job that failed is spend with nothing done, so it makes its route
-dearer, never cheaper, and a route that has finished none has no price of its own; else the benchmarks' cost of a task, scaled to the size of your jobs
-by how the routes the ledger has priced compare with what the benchmarks say of them; else your typical job's tokens
-at the model's list prices. A job that failed before anything was billed is not a price, and a scout's reading never
-prices a worker's route. One pick compares one kind of price: every route at what a job costs here, or, with no job
-done in the ledger yet, every route at what a benchmark task costs. The benchmark costs of one pick come from one
-source (the one that prices the most of the routes the job may take, the first by key among equals), never the first
-that has one for each route, so the order a scorecard was written in changes no pick. A price that is only a bound
-(an effort a source gives no cost for costs at most what the nearest effort above it does) ranks after the same price
-measured, so a model scored only at high effort is not run at low on that score.
+A route is priced by what the benchmarks say a task on it costs, scaled to what your own finished jobs cost. The
+benchmarks ran every route on the same tasks, so a dearer model or effort stays dearer; a route's own finished jobs
+are whatever work happened to be sent there. Your ledger says how big your jobs are, never which route is cheaper.
+
+- The scale is how the routes the ledger has priced compare with what the benchmarks say of them. With no job done
+  in the ledger yet, every route is priced at what a benchmark task costs.
+- An effort the benchmarks do not price takes its price from the efforts of the same model they do: at most what a
+  higher one costs, at least what a lower one costs. So more thought never costs less, and a route's own handful of
+  jobs never makes the higher effort the cheaper one.
+- Only a model the benchmarks price nowhere is priced by its own jobs: what its finished jobs of the same role spent
+  over the ones it got done, else your typical job's tokens at the model's list prices. A job that failed is spend
+  with nothing done, so it makes its route dearer, never cheaper. A scout's reading never prices a worker's route.
+- The benchmark costs of one pick come from one source (the one that prices the most of the routes the job may
+  take, the first by key among equals), never the first that has one for each route, so the order a scorecard was
+  written in changes no pick.
+- A price that is only a bound ranks after the same price measured, so a model scored only at high effort is not
+  run at low on that score.
 
 `sumo models` prints the scores under the models, at the efforts each model takes, with how long ago the scorecard was
-written. It says what is so: when routing goes by the rule for want of a scorecard (if you have not run `/scorecard`
-since 0.8.2, that is every job); a scorecard set aside for jobs alone (it scores no model at or above `jobs.floor`)
+written. It says what is so: when routing goes by the rule for want of a scorecard; a scorecard set aside for jobs alone (it scores no model at or above `jobs.floor`)
 as still routing auto; a scorecard file that cannot be read as unreadable, not "none written"; one of Cursor's
 models left on in a shell with no `CURSOR_API_KEY` as not run; and with no model that can run here — none on, or
 Cursor's on without the key — that, and what to do. `/scorecard` refuses an effort a model does not take, so the
@@ -286,7 +392,8 @@ conversation. Sumo's instructions and today's date go in its first message. Each
 for the standard variant (Composer $0.50/$2.50, Grok $2/$6 per million tokens in/out; the others at modelgrep's, and
 one with no price known not at all), and the budget, the time limit and the request limit are held after each. It is
 warned near them, stopped for a repeated call, a loop or declined calls, and reads what you tell it, as a job on
-Claude is; when its run ends, a call still at work is cut off and answered, so nothing it started outlives it.
+Claude is; a run that shows nothing for five minutes while no tool of Sumo's is at work for it is ended with a line
+that says so; when its run ends, a call still at work is cut off and answered, so nothing it started outlives it.
 `sumo job run` of a job routed to Cursor needs `CURSOR_API_KEY` in that shell, and no Anthropic credential.
 `node probes/cursor-job.mjs [composer|grok|cursor/<id>]` runs one small job live, in a throwaway home.
 
@@ -297,7 +404,7 @@ Claude is; when its run ends, a call still at work is cut off and answered, so n
   retried this way, nor one of several attempts, nor a job Sumo told to close near its budget, time or
   request limit, nor one whose DONE could not be verified here; `sumo job retry` still does those.
 - Work verified DONE in git is reviewed by a reviewer job when the router called it risky (security,
-  credentials, money, migrations, concurrency). `jobs.review` is `risky` (default), `all` or `off`. Work taken
+  credentials, money, migrations, concurrency), or could not sort it. `jobs.review` is `risky` (default), `all` or `off`. Work taken
   with `--accept` is not reviewed: a review adds to the checks, it doesn't stand in for them.
 
 The retry or review runs under the same call and is reported with the job it follows.
@@ -311,17 +418,23 @@ a dash for a cost the ledger does not hold; `--json` prints `{ "routes": [...] }
 
 **Testing the router.** `test/router-probes.mjs` runs the real router in a throwaway home over 18 labelled
 tasks, each with the cheapest and dearest acceptable route, and reports how many were routed too high or too
-low. It needs `sumo setup` done (the local model and llama-server) and takes about two minutes. Run it after
+low. It asks the model that sorts (`route.model` in the real home, else the cheapest that is on there), so it
+needs a credential and every probe is a paid call: cents for the whole run. Run it after
 changing the router's prompt, history or model:
 
 ```sh
 node --disable-warning=ExperimentalWarning test/router-probes.mjs
 ```
 
+`node probes/route-replay.mjs` puts the last 40 jobs of your own home to the router again, as it is now, and prints
+the routes that were stored beside the routes it gives today; `--stored` only counts what was stored, with no call.
+Your home is only read.
+
 Six of the 18 are scout tasks labelled from this machine's ledger: Haiku scouts took 39–77 requests and
 $0.15–$0.50 per job (on Haiku 4.5), while one on `sonnet/low` did a similar audit in 6 requests for $0.07. For
 anything beyond a single lookup, Haiku was not the cheap option, so a scout now starts on Sonnet. Measured
-2026-10-10: 15, 15 and 16 of 18 right across three histories (14, 14 and 15 before scouts had their own prompt).
+2026-10-10, on the router as it was then: 15, 15 and 16 of 18 right across three histories (14, 14 and 15 before
+scouts had their own prompt). Not measured again since the sorter became a model you pick.
 
 ## Coding guides
 
@@ -447,6 +560,18 @@ that is not retried one step up, which would meet the same wall. You (never the 
 attempt picked from several. So a worker's plain `STATUS: DONE` means a declared check ran and agreed.
 Only worker jobs are verified; a scout's or reviewer's `DONE` is not.
 
+**Two kinds of unverified work the chat's model may take.** With its `job` tool (`accept`) the chat's model may
+close such a worker itself in two cases, on evidence it gives in a sentence — what it ran or read:
+
+- `no_check`: the project has no check at all — none declared, none from its toolchain, none the brief names that
+  can be run;
+- `others_commits`: the only thing in the way is tests changed by somebody else's commits during the run.
+
+The checks are run again first. The report then says "Accepted without verification by the chat's model", why, and
+the evidence, and the model is told to tell you it was taken this way. A check that failed or could not be
+compared, a secret in the change, work git cannot see, or tests the job itself changed are refused and stay yours,
+as does anything else that stands in the way beside the one kind named.
+
 - Someone else's commits count only when they landed while none of the job's shell commands was running (only a
   shell command of the job's can commit) and the job's editor and shell never touched the file: a commit made during
   one of the job's own bash calls is the job's, so a collaborator's commit in that window is held against it. A commit
@@ -457,7 +582,8 @@ Only worker jobs are verified; a scout's or reviewer's `DONE` is not.
 - New test files are always welcome; only pre-existing tests are protected.
 
 **The report** has two extra sections: **Concerns** (finished but unsure) and **Decisions** (each call made on
-your behalf: what, why, the cost if wrong). Workers settle small questions themselves and stop to ask only for
+your behalf: what, why, the cost if wrong). A trap the job met goes under `## Learned` and is kept as a fact — held
+for you to confirm when the job read the web or an MCP server. Workers settle small questions themselves and stop to ask only for
 something destructive, security-sensitive, outside the project, or too unclear to do without guessing.
 
 ## Reviews

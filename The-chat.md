@@ -8,7 +8,7 @@ Run `sumo chat` and talk. Started inside a registered project, the chat works th
 | Command | What it does |
 |---|---|
 | `/fix`, `/feature`, `/review` | Load that [coding guide](https://github.com/sumododda/sumo-agents/wiki/Jobs#coding-guides) for this message. Alone, with no words after it, each says what it needs and sends nothing. |
-| `/model [model] [effort]` | Show or set the chat model, e.g. `/model opus high`, `/model haiku`, `/model auto`; it answers as the status line says the route (`opus · high`). Tab after `/model ` lists the models with what each is for, the one in use marked `(current)`, and then the efforts. A new effort on the same model keeps the cache (it is said in the conversation); a new model costs one uncached turn. On auto the route is held: it goes up at once and comes down only after three lower picks in a row, unless the cache has gone cold (five minutes) or the conversation is small (under 20k tokens), where a switch costs next to nothing; a turn of four words or fewer on one line is a follow-up: the router is asked, and the route may go up but never down (`kept: follow-up` on the status row; kept too if the router fails). After `/new` the first message is routed afresh. A model's name typed in a turn is not read as the task. The model is told which model and effort it runs on whenever that changes, so "which model are you?" gets a true answer. |
+| `/model [model] [effort]` | Show or set the chat model, e.g. `/model opus high`, `/model haiku`, `/model auto`; it answers as the status line says the route (`opus · high`). Tab after `/model ` lists the models with what each is for, the one in use marked `(current)`, and then the efforts. A new effort on the same model keeps the cache (it is said in the conversation); a new model costs one uncached turn. On auto the route is held: it goes up at once and comes down only after three lower picks in a row, unless the cache has gone cold (five minutes) or the conversation is small (under 20k tokens), where a switch costs next to nothing; a turn of four words or fewer on one line is a follow-up: the router is asked, and the route may go up but never down (`kept: follow-up` on the status row). A chat on auto that already has a route stays on it when the sorter cannot answer (`kept: not sorted`). After `/new` the first message is routed afresh. A model's name typed in a turn is not read as the task. The model is told which model and effort it runs on whenever that changes, so "which model are you?" gets a true answer. |
 | `/new`, `/clear` | Start a fresh session. The old one scrolls up; it is not wiped. Refused while a background job is at work. |
 | `/handoff` | The model writes a hand-off of this session, and a fresh one starts from it (see [below](#context-and-sessions)). |
 | `/resume [id]` | Without an id, list saved sessions (newest first, heavy ones marked) and say how to open one. With one, reopen it and redraw its last five turns as you typed them — `/fix …` as the command, `!ls` as the line with what it printed, and no job's report as your words; that is refused while a background job is at work. |
@@ -18,11 +18,11 @@ Run `sumo chat` and talk. Started inside a registered project, the chat works th
 | `/context` | How full the context is, and what the session has done and cost: its turns and tool calls, on any model, then tokens and dollars by model. Piped too. |
 | `/export [path]` | Write the conversation to a Markdown file: the path given, or `~/.sumo-agents/exports/`. It never writes over a file that is there: it names the file and asks for another name, or a folder. |
 | `/thinking on` · `off` | Show or hide the model's thinking under the working line. |
-| `/memory` | Open the memory in your browser. To tidy it now, run `sumo memory run --tidy` yourself: from the model's shell it is refused. |
+| `/memory` | Open the memory in your browser: rules, facts, and what is held for you, each held memory with the words of yours it was drawn from and what a yes would replace. To tidy it now, run `sumo memory run --tidy` yourself: from the model's shell it is refused. |
 | `/mcp` | List MCP servers, their tools and what may run unasked. |
 | `/model composer` · `/model cursor/grok-4.6 high` · `/model claude-opus-4-8` | Every model Discover switched on runs the chat, by its name: Claude's others by their ids, and [Cursor's models](https://github.com/sumododda/sumo-agents/wiki/Jobs#cursors-models), with `CURSOR_API_KEY` in the shell sumo started from: Sumo's tools, approvals and `/undo`, Cursor's web search, which Sumo cannot see, so the session is taken to have read the web. `/model` and auto move the chat between Claude and Cursor at any turn. What a turn on Cursor did joins the conversation as on Claude — each call and what came back, then the reply — so Claude knows it after a switch. A turn on Cursor is told what was said since its last, in words, without images or thinking, by the same Cursor agent, also after the chat moves into a project; one Cursor no longer has is replaced by a new one told the whole conversation. Pictures you paste go with your message. `/handoff` from Cursor is written by Sonnet. Without the key they are not offered, and asking for one says why. |
-| `/scorecard` | Have the strongest Claude model on, at its highest effort, read the benchmarks on the web and write the [scorecard](https://github.com/sumododda/sumo-agents/wiki/Jobs#the-scorecard) routing reads: each search, page and write is a step, Esc stops it. Then what it said, what it cost and the saved scores as a table. Nothing of it goes into the conversation. |
-| `/stop [job]` | Stop a background job (e.g. `/stop j43`). |
+| `/scorecard` | Have the strongest Claude model on, at its highest effort, read the benchmarks on the web and write the [scorecard](https://github.com/sumododda/sumo-agents/wiki/Jobs#the-scorecard) routing reads: each search, page and write is a step, Esc stops it. Then what it said, what it cost and the saved scores as a table. Nothing of it goes into the conversation. A chat that starts with no scorecard to read has one written in the background, and says so, then once how it ended and what it cost (**Routing › Scorecard** turns that off). |
+| `/stop [job]` | Stop a background job (e.g. `/stop j43`), and say what was queued behind it. |
 | `! <command>` | Run a shell command yourself, including ones the agent is refused. The model sees its output. One that failed is drawn red with its `(exit N)`, and the model reads the same. It runs only as [one line you can see whole](#what-runs-on-enter). |
 | `/help` | The commands and the keys most reached for, each description under its command. |
 | `/exit`, `/quit` | Leave. |
@@ -169,11 +169,21 @@ in a yellow frame.
   under the reply's mark, so `/copy` is the way to take a whole reply as written.
   Addresses are links. The line still arriving never shows a half-made mark: an open code span is drawn as code
   already, a link by its words until its address has come.
+  - A list stands at the reply's margin, its `•` under the first letter of the paragraph over it. An item that
+    wraps goes on under its words, whatever its marker's width (`10.`), and a nested list sits two columns in. A
+    list written with a blank line between its items is drawn close, as one list.
+  - A quote's bar stands at the margin too, upright on every row the quote wraps to.
+  - The blank rows are the screen's, not the model's: one row over and under a heading, a code block, a table and a
+    rule, whether or not the reply left one, never two, and none before a reply's first words.
+  - A table whose cells fold has a rule between its rows, so the second line of a cell is not read as a row.
+  - While a reply arrives, nothing above the line being written moves: a mark with no word after it yet (`-`, `1.`,
+    `##`) draws nothing, and a table is drawn from its rule on and grows a row at a time. Words that flood in are
+    drawn a frame at a time, every one, in order.
 - **A working line** while the model is busy: the time, the output tokens so far, and the last three lines of its
   thinking summary below it (`/thinking off` hides them). A request being sent again counts down
   (`retrying in 8s · attempt 2/6`); the scroll says why once, and again only when the reason changes. A reply
   that broke off mid-stream is dropped, as the model never had it, and the scroll says
-  `the reply broke off: … · asking again`. A checklist in the reply becomes a plan line under it
+  `the reply broke off: … · asking again`. So is one that began and then sent nothing at all for 90 seconds. A checklist in the reply becomes a plan line under it
   (`plan 2/5 · next: …`). It says so if the model goes quiet for 20 seconds with nothing running. In a narrow
   window the token count gives way first, then the phrase is cut between words; `esc to interrupt` always stays.
   While a question waits for your answer the line steps aside, and the question alone says so.
@@ -205,7 +215,7 @@ not cut inside a key: Ctrl-R's keys break between keys onto a second row, and fo
 keeps "↑ takes it back" whole. A narrow window still says "ctrl-c again to leave". Wide characters do not make the
 box taller than the window. A question stays inside the window down to 30×8 (see [Questions](#questions)).
 
-The memory block goes to the model, not the screen (only warnings in it are shown). Opening the chat scrolls
+The memory block — your rules, and where things stand — goes to the model, not the screen (only warnings in it are shown). Opening the chat scrolls
 old terminal output up rather than wiping it; resizing redraws from the top and does wipe it.
 
 **Customize:** the working-line phrases come from `spinner.txt` (one per line, rotated every five seconds),
@@ -238,11 +248,13 @@ One question stands at a time, above the box, with the keys that answer it named
     session`, its whole path shown in the panel) and the command runs again inside the sandbox;
   - a command the guard held back because it destroys something (`Run this command?`, with why): `y` runs it this
     once, `n` no;
-  - a memory the model saved that nothing you typed says, or that it learned reading the web (`Keep this in memory?`,
-    the memory whole, and where it came from): `y` keeps it as yours, `n` rejects it;
+  - a memory the model saved that nothing you typed says, one a job learned reading the web, or one whose scope is
+    full of your own (`Keep this in memory?`, the memory whole, and where it came from — for one the pass filed,
+    the words of yours it was drawn from): `y` keeps it as yours, `n` rejects it;
   - the model's shell letting go of a memory of your own (`Forget this memory?`), or replacing one
     (`Replace this memory?`, what would replace it shown first, then yours): `y` does it as you, `n` leaves
-    everything as it was. They are asked as themselves, not as a command to run;
+    everything as it was. They are asked as themselves, not as a command to run. `Replace this memory?` is also how
+    a statement the memory pass filed on a topic one of your own memories settles is put to you;
   - a change to a file outside the project: `y` once, `a` that file for the session, `d` its directory for the
     session (named by its last folder, `d all of app/, session`: the file's whole path is just above), `n` no;
   - a change to a guarded file: `y` once, `n` no;
@@ -269,7 +281,7 @@ is measurable from tens of thousands of tokens. **A new task deserves a new sess
   60k, the agent is told once — and told to say nothing of it to you — to work leaner: heavy reading goes to
   sub-agents, decisions into a note. That first notice is the model's alone: it says nothing of it to you, since the
   status line already turns yellow. Past 150k it ends one reply with one line about `/handoff` and `/new`, and
-  never says it again. In Claude Code, which has no `/handoff`, that line names `/clear` and `/compact`. A fresh
+  never says it again. A fresh
   session resets this.
 - **Boundary nudge.** `sumo job finish` and `sumo job abandon` suggest `/new` when the latest chat session is
   past 150k.

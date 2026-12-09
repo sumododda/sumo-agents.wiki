@@ -3,8 +3,6 @@
 **Requirements**
 
 - Node 24.6+
-- [llama.cpp](https://github.com/ggml-org/llama.cpp) (`brew install llama.cpp`), for the local model that
-  routes jobs and writes memory
 - One of `ANTHROPIC_API_KEY` or `CLAUDE_CODE_OAUTH_TOKEN` (from `claude setup-token`) in the environment
 - Optional: `CURSOR_API_KEY`, for [Cursor's models](https://github.com/sumododda/sumo-agents/wiki/Jobs#cursors-models)
 - `git`, for a job's worktree, its change and the checks that judge it (`sumo doctor` warns without it)
@@ -12,30 +10,26 @@
 
 ```sh
 npm install -g sumo-agents  # puts `sumo` on your PATH
-sumo setup                  # create ~/.sumo-agents and fetch the local model
+sumo setup                  # create ~/.sumo-agents and ask the API which models your login can use
 sumo doctor                 # every line should say ok (warn on optional items like herdr is fine)
 sumo chat                   # start talking
 ```
 
 To work on Sumo itself, run it from a clone instead (see [Development](https://github.com/sumododda/sumo-agents/wiki/Development)).
 
-`sumo setup` asks nothing. It downloads the local model, 2.5 GB, from Hugging Face to `~/.sumo-agents/models/`,
-and skips it if already there. It writes no [scorecard](https://github.com/sumododda/sumo-agents/wiki/Jobs#the-scorecard):
-that is a model's work, paid for, and only `/scorecard` asks for it; until then routing goes by its rule. To fetch the model
-from somewhere else, such as a mirror or an Artifactory remote, set **Memory › Local model** on the settings page
-(`sumo config`): it is downloaded first, and used once it is here.
+`sumo setup` asks nothing. It makes the home, the database and the `sumo` command, and asks the API which models
+your login can use; run again, it changes nothing that is set. It downloads nothing: Sumo runs no model on your Mac.
+It writes no [scorecard](https://github.com/sumododda/sumo-agents/wiki/Jobs#the-scorecard): that is a model's work,
+paid for. The next chat has one written in the background, or `sumo scorecard write` writes it now; until then
+routing goes by its rule.
 
 ```sh
-sumo setup --no-model             # skip the download
 sumo setup --bin-dir <dir>        # where to link `sumo` (or --no-link to skip linking)
 ```
 
 **Behind a corporate proxy**
 
-- *Model download:* use the base URL of an Artifactory Hugging Face remote,
-  `https://<host>/artifactory/api/huggingfaceml/<repo-key>`. The usual `<repo>/resolve/main/<file>` path is
-  fetched under it.
-- *Certificates:* Sumo sets `NODE_USE_SYSTEM_CA=1` for itself, its hooks and its background processes, so
+- *Certificates:* Sumo sets `NODE_USE_SYSTEM_CA=1` for itself and its background processes, so
   CAs your IT team installed in the OS store just work. For a separate PEM bundle, set
   `NODE_EXTRA_CA_CERTS` before starting Sumo. Restart running Sumo processes after changing trust.
 
@@ -51,6 +45,24 @@ migrates itself on next open, after copying itself beside it (`memory.db.pre-v<N
 at; the newest three are kept), so an upgrade that goes wrong can be undone by hand. One that cannot be copied (a
 full disk) is not migrated: the command says why, and sumo runs once the copy can be written. A database from a
 newer sumo is refused, never opened. Your memory in `~/.sumo-agents/` is untouched. Start a new `sumo chat` to pick up the new code. Re-run `sumo setup` only if `sumo doctor` asks, for instance after a change of Node version.
+
+**Memory from an earlier Sumo.** Memory has two kinds now, rules and facts. The upgrade carries every memory over
+by itself and loses none: a preference becomes a rule, a pinned decision too, and every other decision, fact and
+gotcha a fact, each with its words and its history. Your memory then works, but it is as large as it was. `sumo
+memory adopt` sorts it: it writes a plan you read and edit, and `sumo memory adopt --apply <plan>` does what the plan
+says after your yes (see [Projects and memory](https://github.com/sumododda/sumo-agents/wiki/Projects-and-memory#adopting-an-older-memory)).
+Until you adopt, nothing is archived for its age and the journal is not pruned.
+
+**What an earlier Sumo left behind.** Sumo no longer runs a local model or hears Claude Code, and deletes nothing
+of either by itself:
+
+- `~/.sumo-agents/models` (the model file, 2.5 GB) and `~/.sumo-agents/spool` are read by nothing now. `sumo doctor`
+  names each with the `rm -r` that frees it, and `sumo setup` says the same of `models`. A llama-server left running
+  is stopped once.
+- If you added `sumo hook` lines to Claude Code's settings, take them out: the `sumo hook …` commands under
+  `"hooks"` in `~/.claude/settings.json`, or in a project's `.claude/settings.json`. Left in, they break nothing:
+  `sumo hook` exits 0, keeps nothing, and says on stderr that it was removed.
+- llama.cpp is used by nothing here: `brew uninstall llama.cpp` if you want.
 
 ## Shell completion
 
@@ -79,14 +91,14 @@ sumo backup restore    # put the newest copy of the database back, keeping the d
 
 - **`sumo doctor`** checks Node, the database and its schema version, which models are on, that the home's
   files are yours alone, the shell sandbox (`/usr/bin/sandbox-exec`), git, that an old `mcp.json` moved into the database, the launcher,
-  the local model and llama-server. One line says how memory is doing: when you were last heard and from where,
+  and which model sorts work for routing and which files memory (`route.model runs on …, the cheapest that is on`).
+  One line says how memory is doing: when you were last heard,
   when it last filed, whether filing is paused, and project scans over a week old (a warning past a month). It
-  fails when sumo commands are run from Claude Code and no turn arrives from it (`sumo help hooks` prints the
-  lines to add), or when finished conversations have waited two days unread. Then the checks of `sumo memory
-  check`: the search indexes, the newest turn found by search, the spool, the backup, passes left unfinished. With a credential it also counts each role's fixed prompt. A crash in the last
+  fails when finished conversations have waited two days unread. Then the checks of `sumo memory
+  check`: the search indexes, the newest turn found by search, the backup, passes left unfinished. With a credential it also counts each role's fixed prompt. A crash in the last
   week is shown with its file.
 - **`--report`** prints the version and runtime, doctor's lines, the settings, the MCP servers by name only,
-  the last crash and the last 50 lines of each log — except the memory pass's and the hooks' logs, which hold
+  the last crash and the last 50 lines of each log — except the memory pass's and the session events' logs, which hold
   what you said: of those it gives only counts and the last failure. All of it is redacted and nothing is sent
   anywhere: read it before you share it.
 - **A crash** is written to `~/.sumo-agents/logs/crash-<time>.log`: the version, the runtime, the command
@@ -110,20 +122,19 @@ npm uninstall -g sumo-agents
 
 `sumo uninstall` looks first, then asks you to type `uninstall`. It copies your memory out beside the home
 (`sumo-memory-<time>.db`; after a reinstall `sumo backup restore <that file> --yes` puts it back, and
-`--discard-memory` skips the copy), stops every llama-server serving this home's models, removes the `sumo` links on
+`--discard-memory` skips the copy), stops a llama-server an earlier Sumo left running for this home, removes the `sumo` links on
 your PATH that run this home's launcher, and removes what `sumo setup` made in the home — anything else there (an
 `eval.env` of yours) is left and named. A home that is your home folder, or above it, is refused; so is the model's
 shell. By hand, the same is:
 
 ```sh
-pkill -f "$HOME/.sumo-agents/models"   # the local model's server, if one is running
 for d in $(echo "$PATH" | tr ':' ' '); do [ "$(readlink "$d/sumo" 2>/dev/null)" = "$HOME/.sumo-agents/bin/sumo" ] && rm "$d/sumo"; done
 npm uninstall -g sumo-agents
 rm -rf ~/.sumo-agents
 ```
 
-Sumo writes nothing else: no shell profile, no other tool's settings. If you added the `sumo hook` lines to
-Claude Code's settings yourself (`sumo help hooks` prints them), remove them there. llama.cpp stays: `brew uninstall llama.cpp` if you want.
+Sumo writes nothing else: no shell profile, no other tool's settings. What an earlier Sumo had you add yourself —
+`sumo hook` lines in Claude Code's settings, llama.cpp — is listed under [Update](#update).
 
 ## Configuration
 
@@ -147,23 +158,26 @@ so the agent's own shell can read the settings but never change them.
 | Jobs › Smallest model (`jobs.floor`) | `haiku` | The smallest model a job may run on, up the ladder `haiku`, `composer`, `grok`, `sonnet`, `opus`, `fable`; routing picks only from there up. `sonnet` keeps every job off Haiku and Cursor's models. |
 | Jobs › Time limit (`jobs.minutes`) | `60` | Minutes one job may run before it is stopped, warned at 80%; `0` for no limit. |
 | Jobs › Review (`jobs.review`) | `risky` | Which verified work gets a reviewer without asking: `risky` (what the router called risky), `all` or `off`. |
-| Memory › Filed by (`memory.model`) | `local` | What the memory pass runs on: `local`, `off` (the chat model saves directly; what is said is still kept and found by search), or any API model that is on. The weekly tidy runs only on `local`. An upgrade carries `scribe.model` over; a `dream.model` set alone is not taken, so filing stays local. |
-| Memory › Local model (`model.url`) | `https://huggingface.co/Qwen/Qwen3-4B-GGUF/resolve/main/Qwen3-4B-Q4_K_M.gguf` | The local model's download address: a `.gguf` file over https (plain http only on this machine). A token in it (`https://user:token@host/…`) is sent as a header and never shown. The file keeps its name under `models/`. Downloaded before the setting changes: the old model is used until the new one is there, and a failed download changes nothing. |
+| Memory › Filed by (`memory.model`) | `cheapest` | What the memory pass runs on, filing and tidying: one of Claude's models that is on, `cheapest` (the cheapest of them, whichever that is), or `off` (the chat model saves what you plainly state to last itself; what is said stays in the journal for 30 days, found by `sumo search --turns`). Every pass is a paid call, a fraction of a cent. |
 | Projects › New ones go in (`projects.home`) | `~` | Where new projects are created. |
+| Routing › Sorted by (`route.model`) | `cheapest` | The model that sorts a job or a turn on auto before a route is picked — its kind, its size, whether it is risky — and looks at whether a job is going round in circles: one of Claude's models that is on, or `cheapest`. Cursor's are shown and cannot be picked: they hold an answer to no schema. A Claude model not known to hold one is shown `(no schema)` and passed over. |
+| Routing › Scorecard (`route.scorecard`) | `on` | With no scorecard to read, a chat has one written in the background and says what it cost. `off`: only when you ask (`/scorecard`, `sumo scorecard write`). |
 | Shell › Network (`shell.network`) | `on` | `off` keeps the sandboxed shell to this machine: loopback and local sockets only. |
 | Shell › Sandbox (`shell.sandbox`) | `on` | The agent's shell in the macOS sandbox ([Safety](https://github.com/sumododda/sumo-agents/wiki/Safety)). Read when a chat or job starts. |
 
 **Settings that went away** carry over on upgrade, and `sumo config <old name>` says what each became:
-`chat.motion off` is `chat.screen still`, `chat.plain on` is `chat.screen plain`, and `model.source`, `model.repo`
-and `model.file` make `model.url`. Four are fixed now: the memory block holds 800 tokens (`prime.budget`), a
+`chat.motion off` is `chat.screen still` and `chat.plain on` is `chat.screen plain`. `model.url`, `model.source`,
+`model.repo` and `model.file` are gone with the local model, and each says so when named. A `memory.model` an
+earlier Sumo stored as `local`, or a pick that has been switched off since, reads as `cheapest`. Four are fixed now:
+the memory block holds every rule, and 600 tokens of everything else (`prime.budget`), a
 scratch folder idle 14 days is deleted (`scratch.days`), a worker's failed first attempt is always retried one step
 up (`jobs.escalate`), and a message asking for a fix, feature or review always loads its guide (`guides.auto`).
 
 **API models.** Jobs and the chat can use every model Discover finds: Claude's `haiku`, `sonnet`, `opus` and `fable`,
 every other model the API lists for your login by its id (`claude-opus-4-8`), and with `CURSOR_API_KEY` every model
 Cursor runs for the key — `composer` and `grok`, and the rest as `cursor/` and Cursor's id (`cursor/grok-4.6`) — through
-the Cursor SDK at their standard variants, never Fast and never Max mode. The memory pass, the advisor, compaction and
-hand-offs stay on Claude's four. Each model has an on/off switch on this machine. A model that does not take an effort
+the Cursor SDK at their standard variants, never Fast and never Max mode. The sorter and the memory pass run on a Claude
+model that is on and known to hold an answer to a schema; the advisor, compaction and hand-offs stay on Claude's four. Each model has an on/off switch on this machine. A model that does not take an effort
 is asked at the nearest it takes below it (Claude Opus 4.6 has no `xhigh`: it is asked at `high`). In US dollars per
 million tokens, Sumo's own price list:
 
@@ -194,9 +208,9 @@ with (eight at a time; a few seconds, a few cents). One that answers is switched
 one refused stays off with the reason; one the connection failed for is left as it was. A Claude model older than Opus
 4.6 is listed and off: Sumo's requests need adaptive thinking and an effort, which it lacks. Cursor's models are off
 until Discover runs. Then it fetches modelgrep's list prices for the models just listed; the
-[scorecard](https://github.com/sumododda/sumo-agents/wiki/Jobs#the-scorecard) is `/scorecard`'s to write. The key
+[scorecard](https://github.com/sumododda/sumo-agents/wiki/Jobs#the-scorecard) is not Discover's to write. The key
 is kept from the model's shell and from MCP servers, and redacted by its value, as Sumo's own credentials are; a
-shell without it is offered none of Cursor's models. A model something uses (the chat's model, the jobs' smallest, the memory pass's) is not turned
+shell without it is offered none of Cursor's models. A model something uses (the chat's model, the jobs' smallest, the sorter's, the memory pass's) is not turned
 off under it: the page says which to change first. `sumo models` lists each model: on or off, its API id, and why,
 then the scorecard.
 

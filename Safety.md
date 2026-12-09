@@ -59,16 +59,21 @@ Checked in plain code before anything runs. No memory or model is consulted.
   `ANTHROPIC_AUTH_TOKEN`, `CURSOR_API_KEY`).
 - **No command waits on a prompt.** Git asks for no password, editor or pager, and ssh runs in batch mode unless
   you set an ssh command of your own. A command is stopped after 2 minutes with no output, or 9 minutes in all;
-  `timeout 600 <cmd>` asks for longer, up to 30 minutes. One ending in `&` runs in the background with its own
+  `timeout 1200 <cmd>` asks for longer, up to 30 minutes of either, and the line that says a command was stopped
+  names the one to run again. One ending in `&` runs in the background with its own
   log, and is stopped when the chat or job that started it ends.
+- **A long output is kept whole, for you alone.** What the model is shown of a long output is its two ends; the
+  whole of it is kept, without its secrets, in the job's folder or `~/.sumo-agents/logs/output`, which the sandboxed
+  shell reads and cannot write. The cut names the file. A folder holds 40 such files and 64 MB at most.
 - **Recognized secrets in output are redacted.** Sumo's own credentials are redacted by their value, whatever
   their shape, wherever they would be written: a Cursor key has no shape a pattern knows, and a file the model
   reads (`~/.zshrc`) can hold one.
 - **The model's shell can't change what you control.** Every command it runs carries a marker, under which
   `sumo` refuses changing the MCP allow list, the models and the configuration (`! sumo …` does it yourself),
-  and what cannot be taken back in memory: `sumo forget --purge`, `sumo memory rebuild` (it may run `--dry-run`),
-  `sumo memory check --fix`, `sumo memory eval` and the memory page; and what ranks memory or tidies it:
-  `sumo pin`, `sumo unpin`, `--pin`, `sumo memory run --tidy` and `sumo apply`. Forgetting or replacing a memory of
+  and what cannot be taken back in memory: `sumo forget --purge`, `sumo memory check --fix`, `sumo memory adopt`
+  (the plan and `--apply` alike) and the memory page; what ranks memory or tidies it:
+  `sumo pin`, `sumo unpin`, `--pin`, `sumo memory run --tidy` and `sumo apply`; and what spends without being
+  asked: `sumo scorecard write`. Forgetting or replacing a memory of
   your own, or changing the gate of a workflow you taught, is put to you first (`Forget this memory?`, `Replace
   this memory?`). Under a job's marker, every memory write is refused too.
 
@@ -95,8 +100,9 @@ asked about afresh.
 **Never Sumo's home** (`~/.sumo-agents`): sumo reads back what is there as its own — an `/undo` record it writes
 into a file, a saved session `/resume` loads as your words, a memory-pass lock that would stop filing without a
 word, a backup a restore puts back. The `sumo` commands the shell runs write there as sumo, outside the sandbox.
-Sumo's own files — the memory database, `mcp.json`, `bin`, `models`, `eval.env`, the `spool`, the pass's locks,
-`logs` (saved sessions and `/undo` records among them), `backups` and `history` — stay read-only by their paths,
+Sumo's own files — the memory database, `mcp.json`, `scorecard.json`, `bin`, `models`, `eval.env`, the pass's locks,
+`logs` (saved sessions and `/undo` records among them), `backups`, `history` and `adopt` (the plans and copies
+`sumo memory adopt` writes) — stay read-only by their paths,
 before they exist too, even where the home sits in a place the shell may write (under `/tmp`, say). That a job read
 the web or an MCP server is kept in the database, not in its folder. A saved session is picked up only when the
 journal knows it.
@@ -129,7 +135,7 @@ run the same.
   run at all: the model is told `not run: a sumo command reads and writes sumo's memory, which the sandbox keeps the
   shell from, so it runs only on a line of its own`, and how to spell it. There the CLI's own rules hold: settings, MCP servers and models are refused from the model's shell, and a
   job's shell never writes memory. Anything else touching sumo's state stays in the sandbox, which refuses it, and
-  the refusal is put to you like any blocked write. Setup, hooks, starting or verifying a job are never run this
+  the refusal is put to you like any blocked write. Setup, starting or verifying a job are never run this
   way. `sumo learn` with its steps in a quoted here-document (`<<'EOF'`) is, unless a line inside would end it early.
 - **A project is one folder of work:** `sumo project add` refuses `/`, your home or anything above it, and sumo's
   own home, and a name or alias too short or too common to mean one project ("the", "it").
@@ -137,6 +143,11 @@ run the same.
   one tool that writes `~/.sumo-agents/scorecard.json` — no shell, no files, no memory — and Sumo keeps only entries for
   your models with numbers in them. A page that lied could steer routing among the models you have on, within each
   job's budget; it could not run anything. The sandboxed shell cannot write the file.
+- **Nothing becomes memory without your own words behind it.** A memory the pass files is one sentence a model
+  wrote, kept only with your quote: code finds the quote, letter for letter, in the turn it names, and drops a
+  sentence that says a word or a number that turn does not, turns a "never" round, asks, or orders work. That bounds
+  a sentence; it does not prove it says what you meant, so `sumo show <id>` shows it beside your words. The pass
+  never rewrites a memory you wrote, confirmed or pinned: the new statement is held and you are asked with both.
 - **A trap the model learned while reading the web or an MCP server is held, and only you confirm it** — on the
   memory page, with `sumo confirm` in your own terminal, or at the question the screen puts the moment it is held:
   `Keep this in memory?`, with the memory whole, as the database holds it, and where it came from; `y` keeps it as
@@ -219,7 +230,7 @@ runs, your editor, a program that trusts a key. Changing one changes what runs n
   login), `.local/bin` and `bin`, `.vimrc`, `.config/nvim`, `.config/fish`, `.tmux.conf`
 - Any folder on your `PATH`: a program put there runs whenever its name is typed
 - Any repository's `.git` folder, and Sumo's own files: the memory database (settings and MCP servers too), `mcp.json`,
-  `bin`, `models`, `eval.env`, `spool`, the memory pass's locks, `logs`, `backups`, `history`
+  `scorecard.json`, `bin`, `models`, `eval.env`, the memory pass's locks, `logs`, `backups`, `history`, `adopt`
 
 The named ones count only directly under the project or your home: a `.vscode` deep in a package is the
 package's. Two places count them at any depth: a folder opened for the session, and a change a job brings back. Names match in any case (on a Mac's disk `.ENVRC` is `.envrc`).
@@ -246,12 +257,12 @@ The same list as [SECURITY.md](https://github.com/sumododda/sumo-agents/blob/mai
 
 - **macOS only, for the sandbox.** Elsewhere the shell writes wherever you can, and the first command says so.
 - **Under Claude Code, or any harness without Sumo's sandbox, the memory rules guard against mistakes.** There the
-  model's shell can write Sumo's home, drop the harness's sign (`env -u CLAUDECODE`), allocate a terminal and run
-  `sumo hook` itself with a turn of its own making; no sign exists that it cannot reproduce. The rules for that
-  shell — a save held unless it is your whole latest message, your memories not retired unasked, one yes for one
-  question — stop a model that gets it wrong, not a model or an injected page that sets out to evade them. The
-  guarantee that only your words become memory holds in Sumo's own chat and jobs, where the sandbox keeps the shell
-  out of Sumo's home.
+  model's shell can write Sumo's home, drop the harness's sign (`env -u CLAUDECODE`) and allocate a terminal; no
+  sign exists that it cannot reproduce. The rules for that
+  shell — every save held, `sumo confirm` refused, your memories not retired unasked — stop a model that gets it
+  wrong, not a model or an injected page that sets out to evade them. The
+  guarantee that nothing becomes memory without your own words behind it holds in Sumo's own chat and jobs, where
+  the sandbox keeps the shell out of Sumo's home.
 - **A folder swapped for a link mid-edit.** The editor opens a file's last name without following a link, and
   writes only if the file opened is the one it checked. A parent folder swapped between the check and the open is
   not caught: Node has no `openat`.
@@ -302,11 +313,11 @@ request in a prompt.
 | A job's change judged path by path before it is brought back; a guarded file in it asked about | |
 | The editor's changes outside the project and to guarded files asked first; secret files never shown | |
 | Sumo's credentials (Anthropic's, Cursor's) withheld from the agent's commands and MCP servers, and redacted by their value; env dumps refused; secrets redacted | |
-| The model's shell refused the MCP allow list, the models, the configuration, and erasing, rebuilding or mending memory; a job refused every memory write | |
+| The model's shell refused the MCP allow list, the models, the configuration, writing the scorecard, and erasing, adopting or mending memory; a job refused every memory write | |
 | What a job learned while it read the web or an MCP server held for you to confirm, and put to you on the screen as the database holds it | |
 | A refusal by the sandbox put to you with the folder it wanted: that one run outside, or the folder for the session; never your home or above, a guarded place or Sumo's home | |
 | A job's `DONE` judged on its own change: a test, secret file or key only another author's commits touched since it began neither blocks it nor is waved through — the `DONE` is left for you to accept | The memory rules for the model's shell under Claude Code, or any harness without Sumo's sandbox: a guard against mistakes |
-| A memory of your words only when the quoted words are found in the turn it names; nothing kept as a guess; from the model's shell, only your whole latest message is yours, and forgetting or replacing a memory of yours is asked (in Sumo's own chat and jobs) | |
+| A memory the pass files kept only when its quote is found in the turn it names and its sentence holds no word or number that turn lacks; nothing kept as a guess; a memory of your own never rewritten by the pass or archived to make room; from the model's shell, only your whole latest message is yours, and forgetting or replacing a memory of yours is asked (in Sumo's own chat and jobs) | |
 | A key or token in a worker's change blocks `DONE` | |
 | A job's model and effort set on the request from its route | |
 | A job stopped at its budget and time limit (`jobs.budget`, `jobs.minutes`) | |

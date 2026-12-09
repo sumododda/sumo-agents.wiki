@@ -82,7 +82,7 @@ the model's shell never is, and `mcp.json` stays a
 read. A change made on the page reaches a chat already open when it starts again; an `a` answer applies at once.
 
 **Behavior.** Output gets the same size cap and redaction as any tool output, under a line that marks it as data
-from that server, not instructions; images and files are described, not sent. A call has 2 minutes (a server's
+from that server, not instructions; one too long to show is kept whole in a file, and the cut names it; images and files are described, not sent. A call has 2 minutes (a server's
 `"timeout"` in the file, in milliseconds, changes it); one that runs out is reported as of unknown outcome (it
 may have run), so the model checks before repeating it. A crashed server restarts on the next call; one that
 fails to connect is reported and skipped for the session. The file is read once, when the servers connect for a

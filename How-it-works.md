@@ -3,9 +3,15 @@
 Each session runs in Sumo's own loop: one Anthropic Messages API request per model step, repeated until the
 model stops calling tools. The chat's request carries
 
-- **its tools:** a shell and a file editor (Anthropic-defined, so no schema is sent), `delegate`, `ask` (a question
+- **its tools:** a shell and a file editor (Anthropic-defined, so no schema is sent), `delegate`, `job` (to
+  [direct the jobs it handed off](https://github.com/sumododda/sumo-agents/wiki/Jobs#the-chats-model-directs-its-jobs)), `ask` (a question
   for you, with two to four options), and the API's web search and fetch, plus any MCP tools, deferred behind tool search (jobs get [their role's tools](https://github.com/sumododda/sumo-agents/wiki/Jobs#jobs-and-delegation));
-- **a frozen system prompt** that caches across turns;
+- **a frozen system prompt** that caches across turns. It comes in two weights: a model in the upper third of the
+  [scorecard](https://github.com/sumododda/sumo-agents/wiki/Jobs#the-scorecard) — or, with no scorecard, of the price
+  ladder — is given it without four lines that hold a weaker model's hand (how to read code, when to plan, to stop
+  after two failed attempts at one fix, a worker's plan as a checklist). Every line on safety, on what the tools
+  refuse, the report and the DONE checklist is in both. The weight goes by the model alone, never the effort, so a
+  route's prompt is the same on every request;
 - **server-side clearing** of old tool results past 100k tokens, at least 40k at a time, keeping the last five and
   every answer to `ask`. Each clear writes the cache again, so clears are rare and big; the ledger notes each one.
   Within a running conversation, history is append-only; the exceptions are job compaction and `/resume`;
@@ -26,6 +32,11 @@ there too.
 - Overloads, rate limits, 5xx errors, timeouts and dropped connections or streams are retried up to six times,
   backing off from ~1s to ~30s with jitter (or the API's `retry-after`, when it is a minute or less). The working
   line counts down to each retry, and each is logged. Requests the API rejects as invalid are not retried.
+- A reply that began and then sends nothing at all for 90 seconds, not even the API's keep-alive, is dropped and
+  asked for again, counted and said as any retry is, for the chat and for jobs. The wait before a reply's first
+  byte is not counted: a long prompt being read sends nothing. A model thinking, or the API searching on its side,
+  is covered by the keep-alives. A run on Cursor that shows nothing for five minutes while no tool of Sumo's is at
+  work for it is ended with a line that says so.
 - How a reply ended is read before what it says. A turn the API pauses on its own continues. A refusal is not
   kept, and the stop names its category when the API gives one. A reply cut off at the output limit, or a
   conversation past the model's context window, stops the turn and says so.
@@ -41,19 +52,22 @@ there too.
   to wait longer in one go and stopped only much later. Three MCP calls you turn down with a plain no
   end the conversation.
 - A job is also told when it has changed one file more than ten times, when the same error comes back a fourth
-  time, and, every 30 requests, when the local model reads its last twelve calls as going round in circles (free,
-  20 s at most). Its latest checklist note is put back in front of it every ten requests.
+  time, and, every 30 requests, when the sorting model reads its last twelve calls as going round in circles (one
+  request, 20 s at most, never sent again). Its latest checklist note is put back in front of it every ten requests.
+- A job is told its limits in its brief — requests, dollars, minutes — and every ten requests a line after the tool
+  results says where it stands: `req 20/150 · $0.41/$10.00 · 7/60 min · ctx 48k`.
 - A run is warned three requests before its limit (150 requests), so a job that hits it still closes properly.
 
 **What happens when**
 
 | When | What runs | Context cost |
 |---|---|---|
-| Session starts | The memory block: global preferences, workflows, projects, where you left off in the last 14 days, open jobs, things to confirm, and a warning when memory is failing or Claude Code is not being heard. Where room is short, what has gone unused longest is left out first; a search still finds it. | ≤ 800 tokens, once |
-| You send a message | Kept whole in the journal (up to 64,000 characters), secrets redacted; if it cannot be written it waits in a spool and is replayed by the next event. The first mention of a project adds its card after the cached prefix, its facts rescanned first if a file they come from changed or the scan is a week old. | 0, or ≤ 200 once per project |
+| Session starts | The memory block: every rule in force — those that hold everywhere and the session's project's — each whole; then workflows, projects, where you left off in the last 14 days, open jobs, things to confirm, and a warning when memory is failing. Facts are not in it: they are looked up when a question would otherwise be asked. A rule is never cut or left out; where room is short for the rest, whole lines are left out and counted. | The rules, plus ≤ 600 tokens, once |
+| You send a message | Kept whole in the journal (up to 64,000 characters), secrets redacted, for 30 days. The first mention of a project adds its card after the cached prefix — the project's rules, whole, then what was read off its files, rescanned first if a file they come from changed or the scan is a week old. | 0, or the project's rules plus ≤ 200 once per project |
 | Your message asks for a fix, feature or review | The matching [guide](https://github.com/sumododda/sumo-agents/wiki/Jobs#coding-guides) is added, once per session. | 0, or ~100–400 once per guide |
 | A command matches a guard | A destructive one (`git reset --hard`, wiping a tree, dropping a table) is put to you with why it was held, `Run this command?`, and runs in the sandbox on a yes for that one run; with nobody to ask it is refused with the reason. One that would show a secret is refused whoever is there. | 0 |
-| A command prints more than 16k characters | A progress bar is shown as it was left, three or more of the same line as one line and a count, and a line over 2,000 characters by its start; then both ends are shown. The first and last 64K characters (redacted) are saved under `~/.sumo-agents/` (`jobs/<id>/output/`, or `logs/output/` for the chat), and the cut names the file so the model can read a range instead of re-running. Files older than a week are deleted on the next save. | 0 |
+| A command prints more than 16k characters | A progress bar is shown as it was left, three or more of the same line as one line and a count, and a line over 2,000 characters by its start; then both ends are shown. The whole output is kept, without its secrets, under `~/.sumo-agents/` (`jobs/<id>/output/`, or `logs/output/` for the chat) — up to 8 MB, and past that its start and its end with the gap counted — and the cut names the file and how many lines it has, so the model greps it or reads a range instead of re-running. The same for what an MCP server sends back, a job's baseline and verify, and what your own `!` command printed. A folder holds 40 such files and 64 MB at most, the oldest going first; files older than a week are deleted on the next save. | 0 |
+| A command runs past 9 minutes, or prints nothing for 2 | It is stopped, and the line that says so names the command to run again with a longer limit (`timeout 1200 npm test`), or the background way with its log. `timeout N` in front gives one command N seconds to run and to stay silent, 1800 at most. | 0 |
 | An edit's `old_str` doesn't match exactly | Retried with the file's line endings, then ignoring trailing spaces, then ignoring indentation (replacement re-indented); an `old_str` ending in a newline is found the same way. Still refused unless the match is unique; an ambiguous one names the lines each match starts on. The result says how it matched. An `insert` keeps a CRLF file's line endings and needs `insert_line`; a view past the end of a file says how many lines it has. | 0 |
 | The shell's write is blocked by the sandbox | Put to you with the folder it wanted: `y` runs that one command outside the sandbox, `d` opens the folder for the session and runs it again inside, so what follows needs no question (see [Safety](https://github.com/sumododda/sumo-agents/wiki/Safety#the-sandbox)). | 0 |
 | A memory the model saved, that is not your whole latest message, is held | Put to you on the screen the moment it is held: `Keep this in memory?`, `y` keeps it as yours, `n` rejects it. | 0 |
@@ -61,83 +75,56 @@ there too.
 | The chat ends a turn after editing files, but no declared check ran since | It is told which files and which check, and continued once. Screen: `2 files edited, npm test not run since · the model is asked to run it`. Only edits that landed in the project count, not one refused or not found. `git status` doesn't count as a check; a project with no declared check is cleared by any command. Edits made through the shell aren't seen. | ~50–75 tokens + 1 request |
 | The agent asks you something (its `ask` tool, or a turn that ends on a question) | Memory is searched with the question's words. A close match is handed back once and the agent continues; otherwise the question reaches you. | 0 unless memory answers |
 | A turn ends | The final answer is kept whole in the journal, beside what you said. No memory pass starts. | 0 |
-| A session starts or ends, and a conversation has finished (ended, or silent 30 minutes) | The memory pass runs in the background: it reads each finished conversation once and files what you stated, in your words. A job being created reads the conversation still going on. | 0 |
-| A session starts and a week has passed since the last tidy | The pass tidies as well: search terms filled in, rules checked for being said twice, pairs judged and raised for you (see [Projects and memory](https://github.com/sumododda/sumo-agents/wiki/Projects-and-memory#memory)). | 0 |
-| Every request to a hosted model (retries, failures and compactions included; Cursor's at its list rates) | One ledger row: tokens in, cached, written, out, cost, the model that answered, the job or session, and why the cache was written again when it was. `sumo cost` sums them, and `sumo memory status` the memory pass's own. | 0 |
+| A session starts or ends, and a conversation has finished (ended, or silent 30 minutes) | The memory pass runs in the background: it reads each finished conversation once and files what you plainly stated to last — one sentence each, kept with your exact words and the turn they were typed in. A job being created reads the conversation still going on. | 0 |
+| A session starts and a week has passed since the last tidy | The pass tidies as well: facts the pass derived that nobody was shown in 60 days are archived, the journal is pruned to its 30 days, topics and search terms are filled in (see [Projects and memory](https://github.com/sumododda/sumo-agents/wiki/Projects-and-memory#memory)). | 0 |
+| A chat starts and there is no scorecard to read | One is written in the background, by a sumo of its own, and the chat says so, then once how it ended and what it cost (see [the scorecard](https://github.com/sumododda/sumo-agents/wiki/Jobs#the-scorecard)). | 0 |
+| Every request to a model (retries, failures and compactions included, the sorter's and the memory pass's too; Cursor's at its list rates) | One ledger row: tokens in, cached, written, out, cost, the model that answered, the job or session, and why the cache was written again when it was. `sumo cost` sums them, and `sumo memory status` the memory pass's own. | 0 |
 
-## The local model
+## The models behind it
 
-One local model handles the bookkeeping: sorting every job and every `auto` chat turn for routing, the memory pass (filing
-and tidying), and looking every 30 requests at whether a job is going round in circles. It is **Qwen3-4B at Q4_K_M**
-(2.5 GB), served by llama.cpp's `llama-server`.
+Sumo runs no model on your Mac. Besides the model a chat or a job runs on, two small pieces of work are calls to a
+model of yours, each picked on the settings page (`/config` in a chat, `sumo config` at a terminal) from the models
+that are on, and each the cheapest that is on until you pick one:
 
-- **Router calls** use no thinking and answer in about a second.
-- **Memory pass calls** use thinking capped at 1,024 tokens; a filing call takes 8–15 s.
-- Every answer is held to a JSON schema by the server's grammar, then checked by code: a route against the
-  models that are on (or, with a [scorecard](https://github.com/sumododda/sumo-agents/wiki/Jobs#the-scorecard)
-  saved, only the job's sorting, from which code picks the route), a memory against what you actually typed.
+- **Routing › Sorted by** (`route.model`) sorts every job and every `auto` chat turn for routing: its kind, its
+  size, whether it is risky. It is also asked, every 30 requests, whether a job is going round in circles.
+- **Memory › Filed by** (`memory.model`) runs the memory pass: filing what you plainly state to last, and the weekly
+  tidy. `off` turns the pass off.
 
-**The server** starts on first use and stays running, detached, over `~/.sumo-agents/models/` with a 32k context.
-It sleeps after 10 idle minutes (< 0.5 GB resident), wakes in under a second, takes up to ~15 s on first load,
-and uses ~7 GB while answering. When the memory pass is on the local model,
-`sumo memory status` shows the server's pid, port and the model's load state. `sumo setup` stops it
-so a new model file or binary takes effect. Logs go to `~/.sumo-agents/logs/llama-server.log`.
+Every answer is held to a JSON schema, then checked by code: a route against the models that are on (or, with a
+[scorecard](https://github.com/sumododda/sumo-agents/wiki/Jobs#the-scorecard) saved, only the job's sorting, from
+which code picks the route), a memory against what you actually typed. So only a model known to hold an answer to a
+schema is offered. One of Cursor's is shown and cannot be picked; a Claude model not known to is shown `(no schema)`
+and passed over.
 
-On the settings page (`/config` in a chat, `sumo config` at a terminal), **Memory › Local model** takes another GGUF
-file's address and downloads it before the setting changes: the model in use keeps working meanwhile, a failed
-download changes nothing, and `sumo config` waits for it on Esc and says how it went. **Memory › Filed by** runs the
-memory pass on an API model that is on, or turns it `off`.
+These calls cost money, a fraction of a cent each, and `sumo cost` shows them under their own names: `router`,
+`circling check`, `memory pass`. `sumo doctor` and `sumo memory status` say which model each runs on (`memory.model
+runs on …, the cheapest that is on`).
 
-**Fallback.** If a local call fails (server down, input past 32k, answer cut off or unreadable) and a credential
-is set, the filing call is retried once on the cheapest API model that is on (Haiku unless you turned it off) — at
-most twice in a pass a session started by itself. `sumo memory status` and the session's block say the fallback was
-used, until a pass reads a conversation on the local model again; the status also totals the pass's runs, filing
-and tidying. Three failed passes in a row pause filing. The tidy never falls back: one the local model could not
-answer is owed still. With no model at all, the journal and `sumo search` keep working.
+**A sorter that is down stops nothing.** Sorting is an API call, so it can be overloaded, rate-limited, slow, or
+have no model on to ask. It is asked once and waited on for fifteen seconds at most; then the work is routed all the
+same — taken as routine, in a few files — with a reason that says it was not sorted and why. A job routed so is
+marked risky, so that it is reviewed. A chat on auto that already has a route stays on it (`kept: not sorted`). Only
+an answer the schema does not allow still refuses.
 
-### How it was chosen
-
-Measured on an M5 Pro (48 GB) on 2026-10-04 with the repo's scope probe: 30 labelled turns over six
-conversations, 16 worth remembering and 14 throwaway. It checks whether the writer keeps the right things,
-scopes each to the right project, quotes what was typed as proof, and files no noise.
-
-| Writer | Remembered | Right scope | Quoted | Noise filed | Per call | Resident |
-|---|---|---|---|---|---|---|
-| **Qwen3-4B, thinking capped at 1,024 (default)** | 16/16 | 16/16 | 16/16 | 0 | 8–15 s | ~7 GB awake |
-| Haiku 4.5, via API | 16/16 | 16/16 | 16/16 | 0 | 8–22 s, $0.088 for six | — |
-| Qwen3.5-4B, thinking capped | 16/16 | 15/16 | 16/16 | 0 | 8–13 s | 3.7 GB |
-| Qwen3.5-9B, thinking capped | 15/16 | 14/15 | 15/15 | 0 | 26–29 s | 6.4 GB |
-| Qwen3.5-9B, thinking uncapped | hit the token limit on every call | | | | 137 s | |
-| Qwen3-4B, no thinking | 14/16 | 12/14 | 14/14 | 4 | 1–5 s | |
-| Qwen3.5-4B, no thinking | 14/16 | 11/14 | 14/14 | 2 | 1–4 s | |
-| Qwen3.5-9B, no thinking | 14/16 | 10/14 | 14/14 | 0 | 2–7 s | |
-| Gemma 4 E4B, no thinking | 14/16 | 13/14 | 14/14 | 0 | 2–5 s | 5.3 GB |
-
-- **Thinking closes the gap to Haiku; the cap makes it safe.** Uncapped, the 9B thought until the token limit
-  every time, and the 4B did once on a trivial prompt.
-- **Qwen3-4B also routes best.** On the router's grading set at the time (12 tasks, three histories) it got
-  11/12 on each; Qwen3.5-4B got 9, 9 and 11.
-- **Bigger models don't fit.** Qwen3.6-35B-A3B and Nemotron 3 Nano 30B are 22–25 GB, too much to keep
-  resident on a working laptop.
-
-**Caveats:** probe bundles are ~750 tokens, while real filing bundles are 4,800 (median) to 9,400 (p90) tokens
-and include assistant replies and related memories, so real accuracy may be lower. Every number is a single run
-on a set written by the author; the local models ran at temperature 0, Haiku at the API default.
+**When the memory pass fails.** Three failed passes in a row pause filing, and the session's block says so. A tidy
+that fails is not tried again by itself for six hours. With `memory.model` off, or no model on, nothing is filed by
+itself: what you said stays in the journal for 30 days, and `sumo search --turns` finds it.
 
 ## Costs
 
 | Item | Cost |
 |---|---|
-| Memory pass | $0, 8–15 s a filing call in the background, no credential. (Before the switch to the local model, 224 Haiku filing calls cost $1.86 and 18 tidying calls $0.17.) |
-| Router | $0, ~1 s per job once loaded |
-| Local server | ~7 GB RAM while answering, < 0.5 GB asleep |
+| Memory pass | A fraction of a cent a call, in the background, on the model **Memory › Filed by** names |
+| Router | A fraction of a cent a job or an `auto` turn, on the model **Routing › Sorted by** names |
+| Scorecard | Up to $5 a writing; one is written in the background when there is none to read, unless **Routing › Scorecard** is off |
 | API models | Per token, by model; the price list is in [Install](https://github.com/sumododda/sumo-agents/wiki/Install#configuration) |
 | Web search | $0.01 + tokens; a page fetch is tokens only |
 | Always-loaded prompt (`AGENTS.md`) | ≤ 650 tokens. A job's `prompts/agent.md` ≤ 250, each guide ≤ 550, `sumo help` ≤ 25 lines. A test holds every limit. |
 
 **Where the money went.** `sumo cost [--days N] [--project S] [--json]` reads the ledger: the total, then each kind and
-model (the chat, each job role, the router, and the memory pass's filing and tidying), each split into uncached input, cache reads, cache writes and output (and searches). A project's share is
-its jobs and the chat sessions its card came up in. Then the cache rewrites: requests that read under 10k from the
+model (the chat, each job role, the router, the circling check, and the memory pass's filing and tidying), each split into uncached input, cache reads, cache writes and output (and searches). A project's share is
+its jobs, the sorting of its jobs and turns, and the chat sessions its card came up in. Then the cache rewrites: requests that read under 10k from the
 cache and wrote most of their context again, under five minutes after the request before, and what that cost.
 Then why: every request that wrote its context again is given its cause when it happens, whatever the gap: the
 model changed, the context was compacted or cleared, the system prompt or tools changed, over five minutes had

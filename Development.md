@@ -13,14 +13,20 @@ the suite runs again on it, and it is published once approved. A prerelease carr
 and goes to npm's `next` tag.
 
 ```sh
-npm test                                                           # offline suite (1,438 tests at 0.9.0, macOS, Node 24), recorded answers, no real model calls
-node probes/scope-accuracy.mjs                                     # live: local memory writer on 30 turns, $0, ~90 s
-node probes/scope-accuracy.mjs haiku                               # same turns on Haiku, a few cents
-node probes/memory-quality.mjs                                     # live: memory over time, nine scenarios, $0 locally
-node --disable-warning=ExperimentalWarning test/router-probes.mjs  # live: the router's grading set
+npm test                                                           # offline suite (1,482 tests on Dec 9 2026, macOS), recorded answers, no real model calls
+node probes/scope-accuracy.mjs                                     # live: the model the memory pass runs on, on 30 turns — six calls, a cent or so
+node probes/scope-accuracy.mjs <model>                             # the same turns on another model, to compare
+node probes/memory-quality.mjs                                     # live: memory over time, ten scenarios — five calls a run, a cent or so
+node --disable-warning=ExperimentalWarning test/router-probes.mjs  # live: the router's grading set, a paid call a probe
+node probes/route-replay.mjs                                       # live: your last 40 jobs put to the router again (--stored: no call)
 node --disable-warning=ExperimentalWarning probes/coding-eval.mjs  # live: eight small jobs, scored on what they never saw
+node probes/job-graph.mjs                                          # live: two jobs, one after the other, and a question the chat's model answers (--dry: no request)
+node probes/stream-idle.mjs                                        # live: how quiet a reply gets, against the 90 s bound (--dry: no request)
 node probes/cursor-job.mjs [composer|grok|cursor/<id>]            # live: one small job on Cursor, a few cents of CURSOR_API_KEY's usage
 ```
+
+Every live probe is a paid call to a model of yours: Sumo runs none on your Mac. Each runs in a throwaway home and
+leaves nothing behind. `job-graph` and `stream-idle` were written without a live run; only `--dry` has been run.
 
 ### The coding eval
 
@@ -51,9 +57,13 @@ isn't there is refused before anything is paid for.
 Each job prints `PASS`, `FAIL` or `FALSE DONE` (said DONE but was wrong, counted separately since nobody
 re-checks a DONE), with route, requests, time and cost, plus a total line. With `--runs N` the total also gives
 pass^N (tasks that passed every run) beside pass@N (passed at least once): a wide gap is a harness that isn't
-consistent. It needs a credential and the local model, runs in its own home, and reads the real one only for
-the local model, the llama-server path and which models are on; a pinned route turns its model on in that home.
+consistent. It needs a credential, runs in its own home, and reads the real one only for
+which models are on and which one sorts; a pinned route turns its model on in that home.
 Run it before and after a change, on a pinned route, more than once: eight tasks is a small sample.
+
+The standing instructions come in two weights, `full` and `lean`, by where the model stands on the scorecard
+(`src/weight.mjs`). The cut has not been measured by the eval yet: `SUMO_AGENTS_PROMPT_WEIGHT=full|lean` sets one
+weight for every model, to compare them on the same route.
 
 The eval is itself tested (`test/coding-eval.test.mjs`, `test/coding-eval-hard.test.mjs`): stand-in agents run
 the tasks through the real job machinery, and the score must tell a correct agent (passes every task) from a
@@ -84,23 +94,23 @@ the real screen in it at a given width, type keys into it and read what it shows
 
 ### The memory probe
 
-`probes/memory-quality.mjs` asks whether memory stays right over time. Twelve scripted lines in five
-conversations go through the real hooks in a fresh home; the memory pass reads each conversation when it is over
-and tidies at the end. Nine scenarios are judged on what memory then holds: a correction replaces what it corrects
-and stays in history, a thing said twice in other words is one memory, two facts that cannot both be true are
-raised, a standing rule is kept in its project, a request for work is never filed, nothing is held as a guess, and
-every memory cites words from the turn it names and is that turn's own sentence, as typed. Notices that tie an
-unrelated pair are counted beside them. `--runs k` uses k fresh homes and gives pass^k beside pass@k;
-`--model m` runs the pass on another model, to compare. On the local model it costs $0; it reads the real home
-only for the model file and llama-server. Its judges are tested on final states made by hand
-(`test/memory-quality.test.mjs`). On your own history, `sumo memory eval` measures the same extractor: the
-searches that once found nothing, and the turns behind memories you threw out or stated.
+`probes/memory-quality.mjs` asks whether memory stays right, and small, over time. Twelve scripted lines in five
+conversations go through the session events the chat raises, in a fresh home; the memory pass reads each
+conversation when it is over. Ten scenarios are judged on what memory then holds: a correction takes the place of
+what it corrects, a thing said twice in other words is one memory, a fact that changed leaves one memory, the
+newer, and keeps the old one in history, a standing rule is kept in its project, how to do things is a rule and
+what is so is a fact, a request for work is never filed, nothing is held as a guess, every memory carries your own
+words from the turn it names, letter for letter, and every memory is one sentence on one line, 200 characters at
+most, with a topic. How much memory holds at the end is counted beside them. `--runs k` uses k fresh homes and
+gives pass^k beside pass@k; `--model m` runs the pass on another model, to compare. Every call is paid for: five
+calls a run, a cent or so on a small model. Its judges are tested on final states made by hand
+(`test/memory-quality.test.mjs`).
 
 ## Repository layout
 
 ```
 AGENTS.md              the chat's system prompt (its Coding section also goes to every job)
-prompts/               agent.md (job system prompt) · scribe.md, dream.md (the memory pass: filing, tidying)
+prompts/               agent.md (job system prompt) · scribe.md, dream.md (the memory pass: filing, tidying) · adopt.md (`sumo memory adopt`)
 guides/                fix, feature, review (auto-loaded) · memory, projects, workflows, delegation (read on demand)
 bin/sumo.mjs           the `sumo` CLI entry point
 spinner.txt, logo.txt  the working-line phrases and the empty-chat lion
@@ -108,7 +118,7 @@ scripts/build-bin.mjs  `npm run build:bin`: the standalone binary, built with Bu
 
 src/
   cli.mjs              command parsing and dispatch
-  setup.mjs            setup, doctor, config defaults, the model download
+  setup.mjs            setup, doctor, config defaults, what an earlier Sumo left behind · settings.mjs the settings page
   catalog.mjs          every model Discover lists and tries, Claude's and Cursor's, their switches, prices and order
   auth.mjs             credentials and the API client
   paths.mjs            where the home and the repo are · sqlite.mjs node:sqlite, or bun:sqlite in the binary
@@ -120,14 +130,13 @@ src/
   sandbox.mjs          the macOS sandbox around the model's shell
   web.mjs              web search and fetch · mcp.mjs MCP servers, transports, allow list
   sessions.mjs         sessions, the journal of turns and replies, context thresholds, saved state · transcript.mjs · images.mjs
-  spool.mjs            where an event waits when a hook could not write it, and its replay
   lock.mjs             one holder per job run or chat session · logs.mjs Sumo's own logs, rotated, and crash files
 
   memory.mjs           the memory store · db.mjs SQLite schema, migrations and full-text search
   render.mjs           memories as an agent reads them · text.mjs words, stems, token estimates, did-you-mean
-  keeper.mjs           the memory pass · scribe.mjs its filing · dream.mjs its tidying · apply.mjs the only way a suggestion becomes a memory
-  ledger.mjs           the extractor's version and how its filing stands · rebuild.mjs `sumo memory rebuild`
-  search.mjs           the one search, memories then conversations · check.mjs memory's self-checks, status and `sumo help hooks` · memeval.mjs `sumo memory eval`
+  keeper.mjs           the memory pass · scribe.mjs its filing · dream.mjs its tidying (archive, prune, topics) · apply.mjs the only way a suggestion becomes a memory
+  ledger.mjs           the extractor's version and how its filing stands · adopt.mjs `sumo memory adopt`
+  search.mjs           the one search: facts, and the journal with `--turns` · check.mjs memory's self-checks and status
   prime.mjs            the block a session starts with · recall.mjs searching memory before asking
   workflows.mjs        taught workflows and their gates · guides.mjs auto-loaded guides
   redact.mjs           secret scrubbing · page.mjs, page.html the `sumo memory` page · export.mjs export and backups
@@ -136,14 +145,15 @@ src/
   jobs.mjs             jobs · jobtools.mjs the tools a job gets · verify.mjs the checks behind DONE
   worktree.mjs         a second worker's own git worktree, and bringing its change back
   route.mjs            routing for jobs and `auto` chat turns, and per-route stats · scorecard.mjs the scorecard a model writes, checked and placed
+  weight.mjs           which weight of the standing instructions a model is given
   cursor.mjs           a conversation on a Cursor model, through the Cursor SDK, answered by Sumo's tools
   cost.mjs             `sumo cost`: the ledger by kind and model, and why the cache was written again
-  local-server.mjs     the llama-server behind the router and the memory pass · model.mjs calls to it and the API, and the prices
+  model.mjs            a question put to a model outside a conversation (the sorter, the memory pass), and the prices
   herdr.mjs            a Herdr tab per job, to watch it work
 
 test/                  offline suite (`*.test.mjs`), plus router-probes.mjs, the live router grading set
-test/fixtures/         stand-ins: a fake terminal, llama-server and MCP server
-probes/                live measurements: memory scope, memory quality, the coding eval (tasks in coding-eval-tasks.mjs and coding-eval-hard.mjs)
+test/fixtures/         stand-ins: a fake terminal, a model and an MCP server; old databases, for the migrations
+probes/                live measurements: memory scope, memory quality, the coding eval (tasks in coding-eval-tasks.mjs and coding-eval-hard.mjs), the job graph, route replay
 ```
 
 Stack: Node, the Anthropic SDK, the Cursor SDK (for Cursor's models), Ink and React, and SQLite full-text search (`node:sqlite`, FTS5; `bun:sqlite` in
