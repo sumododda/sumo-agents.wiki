@@ -51,7 +51,9 @@ by itself and loses none: a preference becomes a rule, a pinned decision too, an
 gotcha a fact, each with its words and its history. Your memory then works, but it is as large as it was. `sumo
 memory adopt` sorts it: it writes a plan you read and edit, and `sumo memory adopt --apply <plan>` does what the plan
 says after your yes (see [Projects and memory](https://github.com/sumododda/sumo-agents/wiki/Projects-and-memory#adopting-an-older-memory)).
-Until you adopt, nothing is archived for its age and the journal is not pruned.
+Until you adopt, nothing is archived for its age and the journal is not pruned; the chat says so as it opens, and
+the session's block in one line. A home with only an old journal is adopted by `sumo memory adopt` too: it says what
+the prune would take and asks for a typed yes.
 
 **What an earlier Sumo left behind.** Sumo no longer runs a local model or hears Claude Code, and deletes nothing
 of either by itself:
@@ -123,8 +125,9 @@ npm uninstall -g sumo-agents
 `sumo uninstall` looks first, then asks you to type `uninstall`. It copies your memory out beside the home
 (`sumo-memory-<time>.db`; after a reinstall `sumo backup restore <that file> --yes` puts it back, and
 `--discard-memory` skips the copy), stops a llama-server an earlier Sumo left running for this home, removes the `sumo` links on
-your PATH that run this home's launcher, and removes what `sumo setup` made in the home — anything else there (an
-`eval.env` of yours) is left and named. A home that is your home folder, or above it, is refused; so is the model's
+your PATH that run this home's launcher, and removes what sumo made in the home — the scorecard a chat writes by
+itself, the memory passes' locks and the folder Cursor's agents run in among it, so no folder is left behind for
+those. Anything else there (an `eval.env` of yours) is left and named. A home that is your home folder, or above it, is refused; so is the model's
 shell. By hand, the same is:
 
 ```sh

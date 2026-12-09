@@ -63,18 +63,28 @@ Beside `delegate`, the chat's model has a `job` tool for the jobs it handed off:
 | Action | What it does |
 |---|---|
 | `status` | Where every open job stands: at work (on a request, a command, a check, or waiting on you), stalled, waiting on a question, queued, stopped — with since when, and its meter. |
-| `stop` | Ends a job at work where it is. It can be picked up again from its notes. One still queued is closed as not started. |
-| `tell` | A line a running job reads with its next request, marked as the model's word, never yours. |
+| `stop` | Ends a job at work in the background where it is. It can be picked up again from its notes. One still queued is closed as not started. |
+| `tell` | A line a job reads with its next request, marked as the model's word, never yours. Not for a job still queued, or one waiting on a question. |
 | `answer` | Answers a job's waiting question and resumes it. |
 | `accept` | Closes as DONE a worker whose DONE could not be verified, in [two cases only](#verifying-a-workers-done). |
+| `abandon` | Closes for good an open job that is not at work, as `sumo job abandon` does: its notes and report are kept, and what was queued behind it is closed as not started. |
 
 - **A job's question is answered, not left waiting.** The model answers itself only when memory or the code
   settles it, and says what it looked at. What is yours to decide it puts to you first with `ask`, and passes your
-  answer on, recorded as yours. An answer marked as yours is refused when you have said nothing since the job
-  asked. Neither answer is ever kept as a turn you typed.
+  answer on, recorded as yours. An answer marked as yours is refused when you have said nothing since the question
+  was shown in this chat; a question from an earlier session is shown first, and nothing you said before that
+  counts. Neither answer is ever kept as a turn you typed.
 - **A report is never left unread.** After three turns in a row started by reports, not by you, what stops is new
-  work: a new `delegate` is refused, with a line telling the model to say where things stand and wait for you.
-  Continuing an open job, answering or stopping one still works. Four jobs at work at once stays the limit.
+  work, and a second go at old work: a new `delegate` is refused, a retry too, and so is running or answering
+  again, on the model's own word, a job already run or answered since you last spoke — each with a line telling the
+  model to say where things stand and wait for you. A job not touched since you spoke can be continued or answered
+  once; what was queued before may still start; status, stop, tell and passing your own answer on always work. A
+  turn started only by a [stall](#what-a-job-is-doing-now) does not count toward the three. Four jobs at work at
+  once stays the limit.
+- **A failed job is tried again with `delegate`.** Given only the `job` of one that has closed, `delegate` retries
+  it as `sumo job retry` does. A retry keeps what the first attempt was given: the jobs it waited for have closed,
+  so it starts at once with their reports in its brief, and what the attempt read from the web or an MCP server
+  marks the retry as having read it too. No message tells the model to run a command its shell refuses.
 - **A project with no check says so when work is handed to it,** in the delegate call's answer, so the brief can
   name one under `## Check`.
 
@@ -92,7 +102,10 @@ Beside `delegate`, the chat's model has a `job` tool for the jobs it handed off:
   `after` does not go with several attempts.
 - A chat that closes leaves its queued jobs open. `sumo job list` and `show` say what a job waits for (`after: j12
   (running)`), `sumo job run` starts a queued job only once the jobs it waits for have closed DONE, and `sumo job
-  abandon` closes what was queued behind a job too.
+  abandon` closes what was queued behind a job too. A job closed DONE from a terminal starts what waited for it the
+  next time the chat looks, and a start cut off part-way is made again, never left open with no brief.
+- The reports a job carries are quoted line by line, as data. A job that waited for one that read the web or an MCP
+  server is held as having read it too: what it says it learned waits for you.
 
 ### What a job is doing now
 
@@ -119,8 +132,9 @@ watcher says every minute what it waits on and its meter.
 no call begun or ended, nothing printed by a running command, no check begun — is marked `stalled` on its row and
 in every status, and written to the ledger. It is put once to the chat's model as an automated event that says what
 the job was doing and since when, and what it can do: stop it, tell it something, or leave it. A command that keeps
-printing, a nine-minute check and a question waiting on you are not stalls. The mark goes when the job shows life
-again; a second stall is said again.
+printing, a nine-minute check, a question waiting on you and a command inside the limit it asked for with `timeout
+N` are not stalls, and time your Mac spent asleep is not counted. The mark goes when the job shows life again; a
+second stall is said again.
 
 In a piped chat, a `delegate` call blocks and returns the report. `sumo job run` runs one job in the foreground.
 
@@ -392,8 +406,8 @@ conversation. Sumo's instructions and today's date go in its first message. Each
 for the standard variant (Composer $0.50/$2.50, Grok $2/$6 per million tokens in/out; the others at modelgrep's, and
 one with no price known not at all), and the budget, the time limit and the request limit are held after each. It is
 warned near them, stopped for a repeated call, a loop or declined calls, and reads what you tell it, as a job on
-Claude is; a run that shows nothing for five minutes while no tool of Sumo's is at work for it is ended with a line
-that says so; when its run ends, a call still at work is cut off and answered, so nothing it started outlives it.
+Claude is; a run that shows nothing for five minutes while no tool of Sumo's is at work for it — making the agent
+and sending it the message included — is ended with a line that says so; when its run ends, a call still at work is cut off and answered, so nothing it started outlives it.
 `sumo job run` of a job routed to Cursor needs `CURSOR_API_KEY` in that shell, and no Anthropic credential.
 `node probes/cursor-job.mjs [composer|grok|cursor/<id>]` runs one small job live, in a throwaway home.
 
@@ -565,12 +579,22 @@ close such a worker itself in two cases, on evidence it gives in a sentence — 
 
 - `no_check`: the project has no check at all — none declared, none from its toolchain, none the brief names that
   can be run;
-- `others_commits`: the only thing in the way is tests changed by somebody else's commits during the run.
+- `others_commits`: the only thing in the way is tests changed by somebody else's commits — ones this chat saw land
+  while no shell command of its own, or of a job it runs, was running.
 
-The checks are run again first. The report then says "Accepted without verification by the chat's model", why, and
-the evidence, and the model is told to tell you it was taken this way. A check that failed or could not be
-compared, a secret in the change, work git cannot see, or tests the job itself changed are refused and stay yours,
-as does anything else that stands in the way beside the one kind named.
+The checks are run again first, and only their fresh verdict counts. The report then says "Accepted without
+verification by the chat's model", why, and the evidence, and the model is told to tell you it was taken this way.
+Refused, and yours:
+
+- a check that failed or could not be compared, a secret in the change, work git cannot see, tests the job itself
+  changed, and anything else that stands in the way beside the one kind named;
+- a project outside git, where nothing shows what the job changed;
+- for `others_commits`, a job in a worktree of its own (nobody else commits there), and a commit the chat cannot
+  show it was at rest for: one that landed while a shell command of the chat or of one of its jobs ran, from before
+  the chat first looked at the branch, or from a session closed and picked up again;
+- files changed since the DONE was refused, and a job that has gone on since — answered, told something, run again.
+
+[SECURITY.md](https://github.com/sumododda/sumo-agents/blob/main/SECURITY.md) says what the rule does not see.
 
 - Someone else's commits count only when they landed while none of the job's shell commands was running (only a
   shell command of the job's can commit) and the job's editor and shell never touched the file: a commit made during

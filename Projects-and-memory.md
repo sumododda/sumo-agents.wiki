@@ -109,7 +109,8 @@ few conversations a pass, and does what is due:
 - When a full scope takes a new memory, one the pass derived is archived to make room: of rules, one no session
   ever loaded first; then, and of facts, the least recently used.
 - Nothing you wrote, confirmed or pinned is ever put away — for its age, or to make room. With only yours left, the
-  new one is held, and the question says the scope is full and how to choose (`sumo forget <id>`).
+  new one is held, and the question says the scope is full and how to choose (`sumo forget <id>`). On a home that
+  waits to be adopted, the line names `sumo memory adopt` as what sorts them and makes room.
 - Rules do not age. Neither does a fact you typed, confirmed or pinned. Being found by a search, handed over before
   a question, or handed to a job counts as use.
 - **Archived** is a state of its own: not deleted, not shown, not counted. `sumo search --archived` finds it, rules
@@ -182,7 +183,8 @@ waits for your yes, one key on the screen.
   force, and the replacement is made when you confirm. The same guess saved again is the one that waits, not a
   second; one you rejected is not asked again until a message of yours says it.
 - **Ranking is yours.** `sumo pin`, `sumo unpin` and `--pin` are refused from the model's shell, with what you
-  would run; so are `sumo memory run --tidy`, `sumo memory adopt` and `sumo apply`.
+  would run; so are `sumo memory run` (a paid call, with `--tidy` or without), `sumo memory adopt` and `sumo
+  apply`. The pass a session starts by itself when a conversation is over is unchanged.
 
 **From another tool's shell, nothing is yours until you say so yourself.** A `sumo` command run by Claude Code's
 model is the model's, not yours, and Sumo does not hear what you type there, so nothing typed there can vouch for
@@ -267,7 +269,12 @@ A home from before there were rules and facts is carried over by the upgrade its
 a preference is a rule, a pinned decision too, every other decision, fact and gotcha a fact, each with its words, its
 quote and its history, and a copy of the database is made first. Memory then works, but it is as large as it was.
 Until you adopt, nothing is archived for its age, the journal is not pruned, and the tidy asks the model nothing
-about old memories.
+about old memories. The upgrade marks a home as waiting only when there is something to sort or a journal past its
+30 days.
+
+While a home waits, the chat says so once as it opens and the session's block says so in one line. The block and a
+job's brief load 30 rules a scope — the pinned, then the latest, each whole — and count the rest in a line that
+names `sumo memory adopt`.
 
 ```sh
 sumo memory adopt                   # writes a plan and changes nothing
@@ -276,8 +283,12 @@ sumo memory adopt --apply <plan>    # does what the plan says, after your yes
 
 - **`sumo memory adopt`** writes memory as it stands to a file, then asks the model that files memory to sort every
   memory: keep it as a rule or a fact in one clean sentence with a topic, merge it into another, or drop it with the
-  reason. It says what that will cost before it spends (a few cents). Then it prints the counts and where the plan
-  is: `~/.sumo-agents/adopt/plan-<time>.md`. Nothing has been changed.
+  reason. Before the first call it says what the run is likely to cost and the most it can ("at most $…", with how
+  many calls that allows): the most is a bound, counted from every call it may make. A call reads only as many
+  memories as its answer has room for; a project too large for one call is read in several, those nearest in words
+  together so a duplicate still meets its twin, and the plan says so. An answer cut off all the same is asked again
+  in halves, within that bound; what still gets no proposal is said and kept as it is, never put away unjudged. Then
+  it prints the counts and where the plan is: `~/.sumo-agents/adopt/plan-<time>.md`. Nothing has been changed.
 - **The plan is yours to read and edit,** one memory a line: `keep m12 rule package-manager | The sentence it will
   say.`, `merge m13 into m12`, `drop m14 | why`, `archive m15 | why`. A line taken out leaves that memory exactly as
   it is.
@@ -291,8 +302,11 @@ sumo memory adopt --apply <plan>    # does what the plan says, after your yes
 - **A plan is for the memories it names, as they stood.** If one of them has changed since, the plan is refused,
   naming which, and nothing is changed: `m2 has changed since this plan was made (its words, kind or topic)`. A
   memory filed meanwhile does not matter.
-- With no model to ask (`memory.model` off, or no credential in that shell) the plan keeps every memory, and only
-  the caps and the prune apply.
+- With no model to ask (`memory.model` off, or no credential in that shell) the plan keeps every memory and only
+  the journal is pruned: nothing is put away unjudged, so a scope over its cap stays so until a model has sorted it.
+- **A home with a journal and no rule or fact in force** is adopted by `sumo memory adopt` itself: there is nothing
+  to sort, so no model is asked and no plan is written. It says what the prune would take, and on a typed yes (or
+  `--yes`) copies the database, prunes the journal and clears the mark.
 - It is yours to run: from the model's shell it is refused.
 
 **Erasing.** `sumo forget <id> --purge` erases a memory, the turn it came from and every turn and reply that says
@@ -320,7 +334,7 @@ Anthropic credential this shell does not have.
 - One message can set separate rules for several projects.
 - The memory pass runs one at a time and only marks the turns it actually read, so a message that arrives
   mid-pass stays pending.
-- From the model's shell, `--purge`, `sumo memory check --fix`, `sumo memory adopt`, `sumo memory run --tidy`,
+- From the model's shell, `--purge`, `sumo memory check --fix`, `sumo memory adopt`, `sumo memory run [--tidy]`,
   `sumo apply`, `sumo pin` / `unpin` and the memory page are refused: they are yours to run.
 - In `sumo memory`, unsaved edits survive filtering, scope changes and a refused save. Saving or Cancel
   clears the draft; reloading or closing the page loses it.
