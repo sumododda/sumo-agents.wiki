@@ -74,7 +74,7 @@ source <(sumo completion zsh)           # or this, in ~/.zshrc after compinit
 ```
 
 `sumo completion zsh` prints a zsh completion for every command, its subcommands and its options, written from the
-same tables the commands are read by. It names the version that wrote it (`# Written by sumo 0.9.0`): write it
+same tables the commands are read by. It names the version that wrote it (`# Written by sumo 0.10.0`): write it
 again after an upgrade, and it knows the new commands.
 
 **For a script.** `--json` is taken by `sumo search`, `show`, `export`, `config`, `project list`, `job list`, and

@@ -3,7 +3,7 @@
 What "done" means for sumo, each line with how it is checked and where it stands. A change keeps every line true;
 a line that slips is a regression, whatever else the change fixes.
 
-The round since 0.9.0 — jobs the chat's model directs, memory as rules and facts, no local model — was measured
+0.10.0 — jobs the chat's model directs, memory as rules and facts, no local model — was measured
 live on Dec 9 2026, on its own code: the coding eval and the memory probe in their rows below, and four things
 that have no row.
 
@@ -16,7 +16,7 @@ that have no row.
   route before the sorter was told what each word tests, 17–18 after.
 - **The scorecard.** One written live, in one run, from the three sources.
 
-| Bar | How it is checked | Where it stands (0.9.0 — Nov 30 2026 where a row says so; the others as last measured, each with its date) |
+| Bar | How it is checked | Where it stands (0.10.0 — Dec 9 2026 and 0.9.0 — Nov 30 2026 where a row says so; the others as last measured, each with its date) |
 |---|---|---|
 | **Every behaviour is tested** | `npm test`; CI runs it on macOS — the platform sumo runs on — with Node 24, on every push and pull request, and again on a release's commit before it is published | 1,526 tests on macOS, 1,524 passing, 2 skipped, none failing (Dec 9 2026, the round since 0.9.0, run locally on Node 25); 1,438 at 0.9.0 (Nov 30 2026); questions that need a terminal are tested in a real pty; the sandbox's tests run on the macOS jobs |
 | **It does real work** | `probes/coding-eval.mjs --route sonnet/medium --runs 3` (and `--hard`): real jobs on small projects, scored by hidden tests | 24 of 24 over three runs, 8 of 8 tasks passing every run, 115 requests, 6m26s, $0.69, and 4 of 4 on `--hard`, 23 requests, $0.16 (Dec 9 2026, the round since 0.9.0); no job said DONE wrongly. Before it: 8/8, 40 requests, 1m57s, $0.25 and 4/4 on `--hard`, 22 requests, $0.14 (Nov 29 2026, one run, on the code as it stood that day; not re-run for 0.9.0). At 0.6.1: 8/8, 51 requests, $0.27; `--hard` 4/4, $0.19 |
