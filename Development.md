@@ -8,8 +8,8 @@ npm run build:bin          # optional: a standalone binary in dist/sumo-agents/ 
 ```
 
 Then `sumo` runs straight from the repo, so edited code is live immediately. Changes reach `main`
-only through a pull request, and merging one only runs the suite. A release is a GitHub Release tagged `v` and the version in `package.json`, on a commit on `main`:
-the suite runs again on it, and it is published once approved. A prerelease carries a version like `0.9.0-rc.1`
+only through a pull request, which runs the suite once; merging runs nothing again. A release is a GitHub Release tagged `v` and the version in `package.json`, on a commit on `main`:
+it is checked (tag, branch, version) and published once approved — the suite ran on its pull request. A prerelease carries a version like `0.9.0-rc.1`
 and goes to npm's `next` tag.
 
 ```sh
