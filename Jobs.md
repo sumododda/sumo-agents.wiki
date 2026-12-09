@@ -74,6 +74,11 @@ Beside `delegate`, the chat's model has a `job` tool for the jobs it handed off:
   answer on, recorded as yours. An answer marked as yours is refused when you have said nothing since the question
   was shown in this chat; a question from an earlier session is shown first, and nothing you said before that
   counts. Neither answer is ever kept as a turn you typed.
+- **An answered question is not asked twice.** A job run again on an answer reads its brief from the top, a task
+  that says "ask first" included. So where the brief ends it is told that its question was answered, by whom —
+  you, or the chat's model from memory and the code — and to go on from there. A job that asks the very same
+  question again after its answer is not answered a second time by the model: that question comes to you, said as
+  one that came back, and `sumo job show` and the job tool's `status` say "the same one again, after its answer".
 - **A report is never left unread.** After three turns in a row started by reports, not by you, what stops is new
   work, and a second go at old work: a new `delegate` is refused, a retry too, and so is running or answering
   again, on the model's own word, a job already run or answered since you last spoke — each with a line telling the
@@ -217,7 +222,22 @@ Text on stdin is read to its end, in pieces, so a long brief piped to `sumo job 
 
 The chat model never decides this. When a job is created or retried, a sorting model reads the role, title, task
 and the project's stack, and sorts the job: its kind (mechanical, routine, hard, novel), how much code it touches,
-whether it is risky, and a one-sentence reason. Code then
+whether it is risky, and a one-sentence reason. Each word is told to it as a test:
+
+- **Kind** is the reasoning the work asks for, never how much the product matters, and most jobs are routine.
+  Mechanical work has no decisions in it. Routine work has a brief that says what to build or fix and a known way
+  to do it — a feature, a screen, a fix whose cause is known, a list of review findings — however many files. Hard
+  work is where the way must be found: design, a bug whose cause is unknown, a review of risky code. Novel is rare.
+  A review is the kind of the change it judges.
+- **Surface** is what the job itself changes, never the size of the repository: one spot, a few files, or many
+  interacting parts that must agree.
+- **Risky** is work where a mistake would be costly and hard to notice or undo, because the job itself changes or
+  judges authentication or access control, how credentials or secrets are handled, how real money is moved or
+  recorded, a migration or deletion of stored data, or concurrent writers of shared data. Work that is only near
+  such code — a screen, a read-only view, a page's state, a call to an API already signed in to, documents — is not.
+
+With a scorecard the sorter only sorts: it gives the kind and the surface the work has without its risk, and code
+alone adds [what risky calls for](#the-scorecard), once. Code then
 picks the route from the [scorecard](#the-scorecard): the cheapest model and effort, Claude's or Cursor's, that
 scores high enough for the job, among the models that are on, from `jobs.floor` up. The sorter is the model
 **Routing › Sorted by** names on the settings page (`route.model`): one of Claude's models that is on, the cheapest
@@ -273,7 +293,8 @@ it waits for another job.
 - **A job on a Cursor model is not checked for circling at its first call:** Cursor counts a request when it ends.
 - **Scouts are judged as reading.** Finding and describing are routine; only judging (an audit, a review, a
   bug hunt) is hard. Without this, audits and summaries were read as "novel changes" and sent to the most
-  expensive model.
+  expensive model. A scout's work is risky only when what it must judge is one of the things above, whatever
+  topics its reading passes.
 - **History is evidence against a route only:** a model/effort that failed in this project, or that a
   review found Important issues in. Clean runs are left out, since a router shown one keeps choosing it. With
   a scorecard, code passes over a route when half or more of its last five jobs here, as that agent (a scout's
@@ -345,7 +366,8 @@ the ones it leaves out. A source that scores fewer than two of the six places no
 
 Code then takes the cheapest route whose score clears the bar for the kind: mechanical 0, routine 0.3, hard 0.55,
 novel 0.75. It looks only at the effort the job's size asks for or above (low for one spot, medium for a few files,
-high for many interacting parts), one step more when the work is risky, which also makes routine work hard. The
+high for many interacting parts), one step more when the work is risky, which also makes routine work hard (a
+scout's stays routine). The
 sizes are taken in turn from the smallest, each needing what the pick one size smaller scored, so larger or risky
 work never gets a lower-scoring route than smaller work of the same kind. An effort the benchmarks give no cost for
 costs at most what the nearest effort above it on the same model does; a route still without a price ranks after every
@@ -417,8 +439,8 @@ and sending it the message included — is ended with a line that says so; when 
   one that failed. A retry is not
   retried this way, nor one of several attempts, nor a job Sumo told to close near its budget, time or
   request limit, nor one whose DONE could not be verified here; `sumo job retry` still does those.
-- Work verified DONE in git is reviewed by a reviewer job when the router called it risky (security,
-  credentials, money, migrations, concurrency), or could not sort it. `jobs.review` is `risky` (default), `all` or `off`. Work taken
+- Work verified DONE in git is reviewed by a reviewer job when the router called it
+  [risky](#routing-which-model-a-job-gets), or could not sort it. `jobs.review` is `risky` (default), `all` or `off`. Work taken
   with `--accept` is not reviewed: a review adds to the checks, it doesn't stand in for them.
 
 The retry or review runs under the same call and is reported with the job it follows.
@@ -441,8 +463,10 @@ node --disable-warning=ExperimentalWarning test/router-probes.mjs
 ```
 
 `node probes/route-replay.mjs` puts the last 40 jobs of your own home to the router again, as it is now, and prints
-the routes that were stored beside the routes it gives today; `--stored` only counts what was stored, with no call.
-Your home is only read.
+the routes that were stored beside the routes it gives today; `--stored` only counts what was stored, with no call,
+and `--card` routes with your scorecard. Your home is only read. On the owner's last 40 jobs with a scorecard (Dec 9
+2026), 28 took the top route while the sorter was also told what risky adds and read "touches security" as "is near
+it"; told what each word tests, the same 40 give 17–18.
 
 Six of the 18 are scout tasks labelled from this machine's ledger: Haiku scouts took 39–77 requests and
 $0.15–$0.50 per job (on Haiku 4.5), while one on `sonnet/low` did a similar audit in 6 requests for $0.07. For

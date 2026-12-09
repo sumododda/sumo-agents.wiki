@@ -13,12 +13,12 @@ the suite runs again on it, and it is published once approved. A prerelease carr
 and goes to npm's `next` tag.
 
 ```sh
-npm test                                                           # offline suite (1,482 tests on Dec 9 2026, macOS), recorded answers, no real model calls
+npm test                                                           # offline suite (1,526 tests on Dec 9 2026, macOS), recorded answers, no real model calls
 node probes/scope-accuracy.mjs                                     # live: the model the memory pass runs on, on 30 turns — six calls, a cent or so
 node probes/scope-accuracy.mjs <model>                             # the same turns on another model, to compare
 node probes/memory-quality.mjs                                     # live: memory over time, ten scenarios — five calls a run, a cent or so
 node --disable-warning=ExperimentalWarning test/router-probes.mjs  # live: the router's grading set, a paid call a probe
-node probes/route-replay.mjs                                       # live: your last 40 jobs put to the router again (--stored: no call)
+node probes/route-replay.mjs                                       # live: your last 40 jobs put to the router again (--card: with your scorecard; --stored: no call)
 node --disable-warning=ExperimentalWarning probes/coding-eval.mjs  # live: eight small jobs, scored on what they never saw
 node probes/job-graph.mjs                                          # live: two jobs, one after the other, and a question the chat's model answers (--dry: no request)
 node probes/stream-idle.mjs                                        # live: how quiet a reply gets, against the 90 s bound (--dry: no request)
@@ -26,7 +26,8 @@ node probes/cursor-job.mjs [composer|grok|cursor/<id>]            # live: one sm
 ```
 
 Every live probe is a paid call to a model of yours: Sumo runs none on your Mac. Each runs in a throwaway home and
-leaves nothing behind. `job-graph` and `stream-idle` were written without a live run; only `--dry` has been run.
+leaves nothing behind. `job-graph` and `stream-idle` were first run live on Dec 9 2026; what they found is on the
+[Quality bar](https://github.com/sumododda/sumo-agents/wiki/Quality-bar).
 
 ### The coding eval
 
@@ -101,7 +102,9 @@ what it corrects, a thing said twice in other words is one memory, a fact that c
 newer, and keeps the old one in history, a standing rule is kept in its project, how to do things is a rule and
 what is so is a fact, a request for work is never filed, nothing is held as a guess, every memory carries your own
 words from the turn it names, letter for letter, and every memory is one sentence on one line, 200 characters at
-most, with a topic. How much memory holds at the end is counted beside them. `--runs k` uses k fresh homes and
+most, with a topic. How much memory holds at the end is counted beside them, and each pass is printed with
+everything it filed and every proposal the rules dropped, with the reason: a statement that left nothing was either
+never proposed or dropped there. `--runs k` uses k fresh homes and
 gives pass^k beside pass@k; `--model m` runs the pass on another model, to compare. Every call is paid for: five
 calls a run, a cent or so on a small model. Its judges are tested on final states made by hand
 (`test/memory-quality.test.mjs`).

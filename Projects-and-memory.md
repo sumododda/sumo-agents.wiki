@@ -85,16 +85,20 @@ few conversations a pass, and does what is due:
     not there, one over 40 words, a line inside a code block or quoted with `>`, anything but the first and last
     line of a message of three lines or more (the middle is usually a paste).
   - *The sentence is the model's, bounded by your words.* Every word that carries meaning must be in the turn you
-    typed (a typo mended, a number exactly), with a "no" or "never" where yours is. It may neither ask a question
-    nor order work ("fix the login bug", "make the button blue"). One that fails is dropped with its reason and
-    counted — nothing is kept as a guess.
+    typed (a typo mended, a number exactly) — or, for what the matter is called, in the memory it takes the place
+    of — with a "no" or "never" where yours is. It may neither ask a question nor order work ("fix the login bug",
+    "make the button blue"). One that fails is never kept. Where it was your own line reworded, that line is filed
+    as you typed it, and the pass says so with the reason; where it was about something else, nothing is filed, and
+    the drop is counted with its reason — nothing is kept as a guess.
   - That bounds a sentence without proving it says what you meant. So `sumo show <id>` shows the sentence, the
     words of yours it was drawn from, the turn and the day, and a question about a held memory shows both.
   - What you forgot or rejected is not filed again from the same conversation; say it again later and it is yours
     again.
 - **One memory to a topic.** Each memory has a short topic (`package-manager`), and a scope has one memory in
-  force to a topic of each kind. A new statement on the topic of a memory the pass derived takes that memory's
-  place; `sumo history` keeps what it said. A memory you wrote, confirmed or pinned is never rewritten by the pass:
+  force to a topic, whatever its kind. A new statement on the topic of a memory the pass derived takes that memory's
+  place, and the kind it was given: a correction is often filed as the other kind ("slate uses pnpm" a rule, "slate
+  moved to bun" a fact), and it replaces what it corrects instead of standing beside it. `sumo history` keeps what
+  it said. A memory you wrote, confirmed or pinned is never rewritten by the pass:
   the new statement is held and you are asked with both (`Replace this memory?`). Letting a memory go is never by
   its topic alone: "we moved to pnpm, forget the npm rule" leaves the pnpm rule. A pass that would retire more than
   ten memories, or more than a quarter of the global ones or of one project's, is a rewrite: none of its
@@ -284,14 +288,18 @@ sumo memory adopt --apply <plan>    # does what the plan says, after your yes
 - **`sumo memory adopt`** writes memory as it stands to a file, then asks the model that files memory to sort every
   memory: keep it as a rule or a fact in one clean sentence with a topic, merge it into another, or drop it with the
   reason. Before the first call it says what the run is likely to cost and the most it can ("at most $…", with how
-  many calls that allows): the most is a bound, counted from every call it may make. A call reads only as many
-  memories as its answer has room for; a project too large for one call is read in several, those nearest in words
-  together so a duplicate still meets its twin, and the plan says so. An answer cut off all the same is asked again
-  in halves, within that bound; what still gets no proposal is said and kept as it is, never put away unjudged. Then
+  many calls that allows): the most is a bound, counted from every call the run can come to, so it is many times
+  the likely price and never passed. The model is asked with little thinking, and for nothing an entry does not
+  need: a memory that already reads well keeps its words. A call reads only as many memories as its answer has room
+  for, with a limit of its own size; a project too large for one call is read in several, those nearest in words
+  together so a duplicate still meets its twin, and the plan says so. An answer cut off or wrong is asked again,
+  then in halves, down to the one memory; only a memory that fails alone gets no proposal — said and kept as it is,
+  never put away unjudged. Then
   it prints the counts and where the plan is: `~/.sumo-agents/adopt/plan-<time>.md`. Nothing has been changed.
 - **The plan is yours to read and edit,** one memory a line: `keep m12 rule package-manager | The sentence it will
   say.`, `merge m13 into m12`, `drop m14 | why`, `archive m15 | why`. A line taken out leaves that memory exactly as
-  it is.
+  it is. A merge may cross kinds — a fact into a rule that says it — never scopes, and no two memories kept in a
+  scope share a topic.
 - **What you typed, confirmed or pinned is kept exactly as it is** — words, kind and topic — unless you move a
   line under the plan's "Yours, changed" heading yourself. A line that changes one of yours anywhere else refuses
   the whole plan, naming the line.

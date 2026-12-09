@@ -35,8 +35,9 @@ there too.
 - A reply that began and then sends nothing at all for 90 seconds, not even the API's keep-alive, is dropped and
   asked for again, counted and said as any retry is, for the chat and for jobs. The wait before a reply's first
   byte is not counted: a long prompt being read sends nothing. Every byte counts as life, the API's keep-alives
-  too, and the bound rests on the API sending those while a model thinks or a search runs on its side: that has not
-  been measured against a live reply yet (`node probes/stream-idle.mjs` prints the longest gap a real one leaves).
+  too, and the bound rests on the API sending those while a model thinks or a search runs on its side. Measured
+  live on Dec 9 2026, the longest gap was 2.5 s, over a short answer, a reply with 95.7 s of long thinking, a long
+  prompt and a web search on the API's side (`node probes/stream-idle.mjs` prints the longest gap a real one leaves).
   A run on Cursor that shows nothing for five minutes while no tool of Sumo's is at work for it — while the agent
   is made and the message sent, too — is ended with a line that says so; a tool that hangs there is not taken for a
   sign of life, and nothing of a run's count is left ticking after it.

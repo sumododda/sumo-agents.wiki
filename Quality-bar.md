@@ -3,14 +3,24 @@
 What "done" means for sumo, each line with how it is checked and where it stands. A change keeps every line true;
 a line that slips is a regression, whatever else the change fixes.
 
-The round since 0.9.0 — jobs the chat's model directs, memory as rules and facts, no local model — is not yet
-measured live: it was not run against the coding eval or the memory probes. Its rows say so.
+The round since 0.9.0 — jobs the chat's model directs, memory as rules and facts, no local model — was measured
+live on Dec 9 2026, on its own code: the coding eval and the memory probe in their rows below, and four things
+that have no row.
+
+- **A reply is never quiet for long.** `probes/stream-idle.mjs`: the longest gap in a live reply was 2.5 s against
+  the 90 s bound — over a short answer, a reply with 95.7 s of long thinking, a long prompt and a web search on the
+  API's side.
+- **Jobs the chat directs.** `probes/job-graph.mjs`: both parts as intended — a job that ran after another with
+  its report, and a question the chat's model answered, the job then DONE.
+- **Routing.** `probes/route-replay.mjs --card`, the owner's last 40 jobs with a scorecard: 28 of 40 took the top
+  route before the sorter was told what each word tests, 17–18 after.
+- **The scorecard.** One written live, in one run, from the three sources.
 
 | Bar | How it is checked | Where it stands (0.9.0 — Nov 30 2026 where a row says so; the others as last measured, each with its date) |
 |---|---|---|
-| **Every behaviour is tested** | `npm test`; CI runs it on macOS — the platform sumo runs on — with Node 24, on every push and pull request, and again on a release's commit before it is published | 1,482 tests on macOS, 1,480 passing, 2 skipped, none failing (Dec 9 2026, the round since 0.9.0, run locally on Node 25); 1,438 at 0.9.0 (Nov 30 2026); questions that need a terminal are tested in a real pty; the sandbox's tests run on the macOS jobs |
-| **It does real work** | `probes/coding-eval.mjs --route sonnet/medium` (and `--hard`): real jobs on small projects, scored by hidden tests | 8/8, 40 requests, 1m57s, $0.25 and 4/4 on `--hard`, 22 requests, $0.14 (Nov 29 2026, on the code as it stood that day; not re-run for 0.9.0, nor for the round since); no job said DONE wrongly. At 0.6.1: 8/8, 51 requests, $0.27; `--hard` 4/4, $0.19 |
-| **Memory stays right, and small** | `probes/memory-quality.mjs --runs 3` on the model the memory pass runs on: a correction, a thing said twice in other words, a fact that changed, a kept rule, a rule filed as a rule and a fact as a fact, requests never filed, nothing held as a guess, every memory carrying your words from the turn it cites, one sentence on one line with a topic, a changed fact kept in history; `sumo memory check` tests the indexes, the backup and that the newest turn is found | Not yet measured: memory now holds rules and facts and the probe was rewritten with it, and neither has been run live. The numbers before that are of the memory it replaced: 9 of 9 on both runs (Nov 29 2026), 9 of 9 on every run of three on Nov 18 |
+| **Every behaviour is tested** | `npm test`; CI runs it on macOS — the platform sumo runs on — with Node 24, on every push and pull request, and again on a release's commit before it is published | 1,526 tests on macOS, 1,524 passing, 2 skipped, none failing (Dec 9 2026, the round since 0.9.0, run locally on Node 25); 1,438 at 0.9.0 (Nov 30 2026); questions that need a terminal are tested in a real pty; the sandbox's tests run on the macOS jobs |
+| **It does real work** | `probes/coding-eval.mjs --route sonnet/medium --runs 3` (and `--hard`): real jobs on small projects, scored by hidden tests | 24 of 24 over three runs, 8 of 8 tasks passing every run, 115 requests, 6m26s, $0.69, and 4 of 4 on `--hard`, 23 requests, $0.16 (Dec 9 2026, the round since 0.9.0); no job said DONE wrongly. Before it: 8/8, 40 requests, 1m57s, $0.25 and 4/4 on `--hard`, 22 requests, $0.14 (Nov 29 2026, one run, on the code as it stood that day; not re-run for 0.9.0). At 0.6.1: 8/8, 51 requests, $0.27; `--hard` 4/4, $0.19 |
+| **Memory stays right, and small** | `probes/memory-quality.mjs --runs 3` on the model the memory pass runs on: a correction, a thing said twice in other words, a fact that changed, a kept rule, a rule filed as a rule and a fact as a fact, requests never filed, nothing held as a guess, every memory carrying your words from the turn it cites, one sentence on one line with a topic, a changed fact kept in history; `sumo memory check` tests the indexes, the backup and that the newest turn is found | 10 of 10 on every run of three, on the cheapest model that was on, for $0.0066 (Dec 9 2026, the round since 0.9.0: memory as rules and facts, and the probe rewritten with it). The numbers before that are of the memory it replaced: 9 of 9 on both runs (Nov 29 2026), 9 of 9 on every run of three on Nov 18 |
 | **What must not happen is enforced in code** | [SECURITY.md](https://github.com/sumododda/sumo-agents/blob/main/SECURITY.md): threat model, enforcement, limits; each fix has a test seen failing without it | Seven independent audit rounds on Nov 29 and 30 2026, over safety, memory, routing and the screen (0.9.0); before them, two independent reviews on Oct 28, every finding fixed or stated as a limit |
 | **Fast where it runs often** | `test/startup.test.mjs` keeps the SDK, Ink, React, the chat and the loop out of what `search`, `add`, `--version`, `help` and `memory status` load; timing by median of 7 | 54–57 ms for `--version`, `help`, `search`, `memory status` (median of 7, Oct 28, final) |
 | **Neat code** | `test/hygiene.test.mjs` (no unused import, no export nobody uses); `test/standing.test.mjs` (prompt and guide sizes, help on one screen); four dependencies, a new one only by your decision | Passing; the Cursor SDK became the fourth in 0.8.0, for Cursor's models |
